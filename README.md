@@ -27,18 +27,22 @@ python3 claude_time.py --days 0          # all time
 
 The first run reads every transcript and can take 10 to 20 seconds. Later runs re-read only sessions that changed.
 
-## Install as a service (macOS)
+## Install as a service (macOS and Linux)
 
 ```
-brew install grafana        # optional, for the Grafana dashboards
+brew install grafana        # macOS. On Linux, install Grafana from grafana.com/grafana/download
 python3 install.py
 ```
+
+Grafana is optional. Without it you still get the command and the database.
 
 `install.py` does three things.
 
 1. It links the `claude-time` command into `~/.local/bin`.
-2. It starts a launchd service that rebuilds the data every 10 minutes.
+2. It starts a background service that rebuilds the data every 10 minutes.
 3. If Grafana is installed, it starts a Grafana server on `http://127.0.0.1:8379` with the SQLite plugin and the dashboards loaded.
+
+The services are launchd agents on macOS and systemd user units on Linux (`claude-time-refresh.service` and `claude-time-grafana.service`). On Linux they stop when you log out unless you run `loginctl enable-linger $USER` once. The Grafana server is a separate instance from any system-wide Grafana, with its own port and data directory. The Linux path has had less testing than macOS.
 
 `python3 install.py --uninstall` stops and removes the services. Your data and Grafana itself are left in place.
 
@@ -109,7 +113,7 @@ Grafana's "Last 7 days" is a rolling 168 hours. The terminal summary counts 7 ca
 - **Approval prompts.** A tool call's duration includes any time it spent waiting for you to approve it. The slowest-calls tables mark those calls.
 - **Model start time.** "Waiting for the model to start" is the time from sending a request to the start of the first output block. It includes API latency, retries and rate-limit waits, and it is only separable when the first block is thinking or a tool call.
 - **Background commands.** Background shell commands are not tracked while they run. Idle time during them counts as waiting for whichever message arrives next.
-- **Platform.** The parser runs anywhere Python does. The sleep log and `install.py` are macOS only.
+- **Platform.** The parser runs anywhere Python does. `install.py` supports macOS and Linux with systemd. Sleep detection uses `pmset` and is macOS only, so on Linux time while the machine is suspended stays inside whichever category it fell in.
 - **Transcript format.** The transcript format is not a documented interface and can change between Claude Code versions.
 
 ## Where things live
@@ -117,7 +121,7 @@ Grafana's "Last 7 days" is a rolling 168 hours. The terminal summary counts 7 ca
 | Path | What |
 |---|---|
 | `claude_time.py` | parser, classifier, pricing, terminal summary, database export |
-| `install.py` | service installer for macOS |
+| `install.py` | service installer for macOS and Linux |
 | `grafana/` | dashboard generator, query checker, generated dashboards |
 | `demo/make_demo_db.py` | writes the demo database used for the screenshots |
 | `~/.claude/cache/claude-time/` | parse cache, SQLite database, Grafana state (not in the repo) |

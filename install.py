@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
-"""Install claude-time on this Mac: the `claude-time` command, a background service that keeps the data
+"""Install claude-time on this machine: the `claude-time` command, a background service that keeps the data
 fresh, and (if Grafana is installed) a Grafana server with the dashboards.
+
+Services are launchd agents on macOS and systemd user units on Linux.
 
     python3 install.py              install or update
     python3 install.py --uninstall  stop and remove the services (data and Grafana itself are left alone)
 
 Nothing here is exposed beyond localhost. To reach it from other devices, see "Tailscale" in the README.
 """
-import argparse, os, plistlib, secrets, shutil, subprocess, sys, time
+import argparse, os, plistlib, secrets, shlex, shutil, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
 REPO = os.path.dirname(os.path.realpath(__file__))
 STATE = os.path.join(HOME, ".claude", "cache", "claude-time")
 GRAFANA = os.path.join(STATE, "grafana")
 CONF = os.path.join(GRAFANA, "conf")
-AGENTS = os.path.join(HOME, "Library", "LaunchAgents")
+MAC = sys.platform == "darwin"
+AGENTS = os.path.join(HOME, "Library", "LaunchAgents") if MAC else os.path.join(HOME, ".config", "systemd", "user")
 SERVER, GRAF = "com.claude-time.refresh", "com.claude-time.grafana"
 RETIRED = ["com.claude-time.server"]          # the page server that the refresh job replaced
 GRAFANA_PORT = 8379
@@ -74,25 +77,75 @@ def launchctl(*args):
     return subprocess.run(["launchctl", *args], capture_output=True, text=True)
 
 
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def unit_name(label):
+    return label.replace("com.claude-time.", "claude-time-") + ".service"
+
+
+def systemd_unit(label, args, log, env):
+    """Text of a systemd user unit that runs `args`, restarts it on failure and appends its output to `log`."""
+    esc = lambda v: v.replace("%", "%%")
+    lines = ["[Unit]", f"Description={label}", "", "[Service]",
+             "ExecStart=" + " ".join(shlex.quote(esc(a)) for a in args), "Restart=on-failure", "RestartSec=30"]
+    lines += [f'Environment="{k}={esc(v)}"' for k, v in env.items()]
+    lines += [f"StandardOutput=append:{log}", f"StandardError=append:{log}", "", "[Install]", "WantedBy=default.target", ""]
+    return "\n".join(lines)
+
+
 def stop(label):
-    launchctl("bootout", f"gui/{os.getuid()}/{label}")
-    path = os.path.join(AGENTS, label + ".plist")
+    if MAC:
+        launchctl("bootout", f"gui/{os.getuid()}/{label}")
+        path = os.path.join(AGENTS, label + ".plist")
+    else:
+        systemctl("disable", "--now", unit_name(label))
+        path = os.path.join(AGENTS, unit_name(label))
     if os.path.exists(path):
         os.remove(path)
+    if not MAC:
+        systemctl("daemon-reload")
 
 
 def start(label, args, log, env=None):
-    plist = {"Label": label, "ProgramArguments": args, "RunAtLoad": True, "KeepAlive": {"SuccessfulExit": False},
-             "ThrottleInterval": 30, "StandardOutPath": log, "StandardErrorPath": log,
-             "EnvironmentVariables": {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", **(env or {})}}
-    path = os.path.join(AGENTS, label + ".plist")
-    launchctl("bootout", f"gui/{os.getuid()}/{label}")
-    time.sleep(1)
-    with open(path, "wb") as fh:
-        plistlib.dump(plist, fh)
-    r = launchctl("bootstrap", f"gui/{os.getuid()}", path)
+    env = env or {}
+    if MAC:
+        plist = {"Label": label, "ProgramArguments": args, "RunAtLoad": True, "KeepAlive": {"SuccessfulExit": False},
+                 "ThrottleInterval": 30, "StandardOutPath": log, "StandardErrorPath": log,
+                 "EnvironmentVariables": {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", **env}}
+        path = os.path.join(AGENTS, label + ".plist")
+        launchctl("bootout", f"gui/{os.getuid()}/{label}")
+        time.sleep(1)
+        with open(path, "wb") as fh:
+            plistlib.dump(plist, fh)
+        r = launchctl("bootstrap", f"gui/{os.getuid()}", path)
+    else:
+        write(os.path.join(AGENTS, unit_name(label)), systemd_unit(label, args, log, env))
+        systemctl("daemon-reload")
+        systemctl("enable", unit_name(label))
+        r = systemctl("restart", unit_name(label))
     if r.returncode:
         sys.exit(f"could not start {label}: {r.stderr.strip()}")
+
+
+def find_grafana():
+    """(command prefix, cli prefix, home directory) for the installed Grafana, or None.
+    Homebrew ships one `grafana` binary; Linux packages ship `grafana-server` and `grafana-cli`, or `grafana` on newer ones."""
+    exe = shutil.which("grafana") or next((p for p in ("/opt/homebrew/bin/grafana", "/usr/local/bin/grafana") if os.path.exists(p)), None)
+    if exe:
+        server, cli = [exe, "server"], [exe, "cli"]
+    else:
+        exe = shutil.which("grafana-server") or next((p for p in ("/usr/sbin/grafana-server", "/usr/share/grafana/bin/grafana-server") if os.path.exists(p)), None)
+        if not exe:
+            return None
+        cli_exe = shutil.which("grafana-cli") or os.path.join(os.path.dirname(exe), "grafana-cli")
+        server, cli = [exe], [cli_exe]
+    # prefer the unversioned path, so a Grafana upgrade does not break the service
+    candidates = [os.path.join(os.path.dirname(os.path.dirname(p)), "share", "grafana") for p in (exe, os.path.realpath(exe))]
+    candidates.append("/usr/share/grafana")
+    home = next((c for c in candidates if os.path.isdir(os.path.join(c, "public"))), None)
+    return (server, cli, home) if home else None
 
 
 def write(path, text):
@@ -120,11 +173,12 @@ def install():
     print("refresh   database rebuilt every 10 minutes")
 
     # Grafana, if present
-    grafana = shutil.which("grafana") or next((p for p in ("/opt/homebrew/bin/grafana", "/usr/local/bin/grafana") if os.path.exists(p)), None)
-    if not grafana:
-        print("grafana   not installed; run `brew install grafana` and re-run this script to add the dashboards")
+    found = find_grafana()
+    if not found:
+        how = "`brew install grafana`" if MAC else "install Grafana from https://grafana.com/grafana/download"
+        print(f"grafana   not found; {how} and re-run this script to add the dashboards")
         return
-    home = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(grafana))), "share", "grafana")
+    server, cli, home = found
     fmt = dict(port=GRAFANA_PORT, grafana=GRAFANA, conf=CONF, repo=REPO, state=STATE, plugin=PLUGIN)
     write(os.path.join(CONF, "grafana.ini"), GRAFANA_INI.format(**fmt))
     write(os.path.join(CONF, "provisioning", "datasources", "claude-time.yaml"), DATASOURCE.format(**fmt))
@@ -135,7 +189,7 @@ def install():
         os.makedirs(os.path.join(GRAFANA, d), exist_ok=True)
     if not os.path.isdir(os.path.join(GRAFANA, "plugins", PLUGIN)):
         print("grafana   installing the SQLite data source plugin")
-        r = subprocess.run([grafana, "cli", "--homepath", home, "--pluginsDir", os.path.join(GRAFANA, "plugins"), "plugins", "install", PLUGIN],
+        r = subprocess.run([*cli, "--homepath", home, "--pluginsDir", os.path.join(GRAFANA, "plugins"), "plugins", "install", PLUGIN],
                            capture_output=True, text=True)
         if r.returncode:
             sys.exit("plugin install failed:\n" + r.stdout + r.stderr)
@@ -144,7 +198,7 @@ def install():
         fd = os.open(pw, os.O_WRONLY | os.O_CREAT, 0o600)
         os.write(fd, secrets.token_urlsafe(18).encode() + b"\n")
         os.close(fd)
-    start(GRAF, [grafana, "server", "--homepath", home, "--config", os.path.join(CONF, "grafana.ini")],
+    start(GRAF, [*server, "--homepath", home, "--config", os.path.join(CONF, "grafana.ini")],
           os.path.join(GRAFANA, "logs", "launchd.log"), {"GF_SECURITY_ADMIN_PASSWORD__FILE": pw})
     print(f"grafana   http://127.0.0.1:{GRAFANA_PORT}")
 
@@ -153,8 +207,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--uninstall", action="store_true")
     a = ap.parse_args()
-    if sys.platform != "darwin":
-        sys.exit("install.py sets up launchd services and only supports macOS. `python3 claude_time.py` works anywhere.")
+    if not MAC and not (sys.platform.startswith("linux") and shutil.which("systemctl")):
+        sys.exit("install.py supports macOS (launchd) and Linux with systemd. `python3 claude_time.py` works anywhere.")
     if a.uninstall:
         for label in (SERVER, GRAF, *RETIRED):
             stop(label)
