@@ -9,7 +9,7 @@ You get two views of the same data.
 - A terminal summary (`llm-monitoring`).
 - Grafana dashboards backed by a SQLite database, with a time-range picker, drill-down into single sessions, and panels you can edit.
 
-![Overview dashboard: spend, working time and sessions, with spend by day, project and agent](docs/overview.png)
+![Overview dashboard: headline numbers, spend and working time by day, agents working at once, where the spend goes, the busiest and most expensive sessions, cache misses, reply times, errors and models](docs/overview.png)
 
 | Spend | One session |
 |---|---|
