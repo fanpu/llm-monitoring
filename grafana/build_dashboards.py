@@ -118,10 +118,6 @@ def table(title, sql, x, y, w=24, h=10, units=None, links=None, desc=None, width
     return p
 
 
-def hide(p, *cols):
-    return p
-
-
 def variables(category=False, session=False):
     v = [{"name": "project", "label": "Project", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
           "query": "SELECT DISTINCT project FROM sessions ORDER BY 1", "refresh": 2, "current": {"text": "All", "value": "$__all"}},
@@ -169,10 +165,9 @@ SESSIONS_SQL = f"""
 
 
 def sessions_table(title, y, limit, h=10):
-    return hide(table(title, SESSIONS_SQL % limit, 0, y, h=h, units={"spend": "currencyUSD", "working_time": "hours", "output_tokens": "short"},
+    return table(title, SESSIONS_SQL % limit, 0, y, h=h, units={"spend": "currencyUSD", "working_time": "hours", "output_tokens": "short"},
                       links={"session": SESSION_LINK}, widths={"started": 150, "project": 190, "spend": 80, "working_time": 110, "output_tokens": 110,
-                                                               "responses": 90, "subagents": 90}),
-                "session_id", "from_ms", "to_ms")
+                                                               "responses": 90, "subagents": 90})
 
 
 # ------------------------------------------------------------------ Overview
@@ -237,13 +232,13 @@ dashboard("lm-time", "Time", [
     bars("Time by day", f"SELECT {DAY} AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE {FC} GROUP BY 1, 2 ORDER BY 1", 0, 4, unit="suffix: h", colors=CATS),
     table("Where the time went", f"""SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE {FC}) AS share
             FROM segments WHERE {FC} GROUP BY 1, 2 ORDER BY 3 DESC""", 0, 13, 24, 12, units={"duration": "hours", "share": "percentunit"}),
-    hide(table("Slowest tool calls", f"""SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent,
+    table("Slowest tool calls", f"""SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent,
             CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id,
             CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms
             FROM tool_calls t JOIN sessions s USING (session_id) WHERE {F.replace('ts >=', 't.ts >=').replace('ts <', 't.ts <').replace('project IN', 't.project IN')}
             ORDER BY t.secs DESC LIMIT 50""", 0, 25, 24, 12, units={"duration": "s"}, links={"tool": SESSION_LINK},
                widths={"time": 150, "duration": 100, "tool": 130, "asked_you": 90},
-               desc="A call's duration includes any time it waited for your approval."), "session_id", "from_ms", "to_ms"),
+               desc="A call's duration includes any time it waited for your approval."),
 ], category=True)
 
 # ------------------------------------------------------------------ Tools

@@ -10,7 +10,8 @@ import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, sqlite3, s
 from collections import defaultdict
 
 HOME = os.path.expanduser("~")
-PROJECTS = os.path.join(HOME, ".claude", "projects")
+# Claude Code keeps its files in ~/.claude unless CLAUDE_CONFIG_DIR points elsewhere.
+PROJECTS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "projects")
 CACHE = os.path.join(HOME, ".cache", "llm-monitoring")
 DB = os.path.join(CACHE, "llm_monitoring.db")
 CACHE_VERSION = 6
@@ -110,11 +111,6 @@ def ts(s):
         return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
     except Exception:
         return None
-
-
-def activity(tool):
-    """Label for what an API response did, used to attribute its cost."""
-    return tool
 
 
 def summarize_input(name, inp):
@@ -492,7 +488,7 @@ def build(verbose=True):
                                         sum(e[8]) if e[8] else None, *c))
                 day = dt.datetime.fromtimestamp(e[1]).strftime("%Y-%m-%d")
                 # a response that called several tools is shared equally between them
-                names = [activity(n) for n in e[9]] or ["Reply with no tool call"]
+                names = list(e[9]) or ["Reply with no tool call"]
                 w = 1.0 / len(names)
                 for name in names:
                     db["response_tools"].append((e[1], sid, project, agent, e[2], name, w, sum(e[8]) * w if e[8] else None))
@@ -654,7 +650,6 @@ def main():
     ap.add_argument("--days", type=int, default=7, help="window for the summary (0 = all time, default 7)")
     ap.add_argument("--project", default="", help="only projects whose path contains this text")
     ap.add_argument("--watch", action="store_true", help="rebuild the database every 10 minutes and print nothing (for Grafana)")
-    ap.add_argument("--text", action="store_true", help=argparse.SUPPRESS)   # the summary is now the default
     a = ap.parse_args()
     if a.watch:
         watch()
