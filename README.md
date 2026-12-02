@@ -125,3 +125,7 @@ Grafana's "Last 7 days" is a rolling 168 hours. The terminal summary counts 7 ca
 | `grafana/` | dashboard generator, query checker, generated dashboards |
 | `demo/make_demo_db.py` | writes the demo database used for the screenshots |
 | `~/.cache/llm-monitoring/` | parse cache, SQLite database, Grafana state (not in the repo) |
+
+## License
+
+MIT. See [LICENSE](LICENSE).
