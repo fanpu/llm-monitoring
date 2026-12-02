@@ -218,24 +218,6 @@ def sessions_table(title, y, limit, h=10):
                                                                "responses": 90, "subagents": 90})
 
 
-# ------------------------------------------------------------------ Overview
-dashboard("lm-overview", "Overview", [
-    stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
-    stat("Working time", f"SELECT sum(secs) FROM segments WHERE {F} AND category IN {WORK}", 4, 0, "hours",
-         desc="Time the model was generating or a tool was running. Excludes waiting and sleep."),
-    stat("Sessions", f"SELECT count(DISTINCT session_id) FROM responses WHERE {F}", 8, 0),
-    stat("Output tokens", f"SELECT sum(output_tokens) FROM responses WHERE {F}", 12, 0, "short"),
-    stat("Spend per session", f"SELECT sum(usd) / count(DISTINCT session_id) FROM responses WHERE {F}", 16, 0, "currencyUSD"),
-    stat("Input read from cache", f"SELECT sum(cache_read_tokens) * 1.0 / sum(input_tokens + cache_read_tokens + cache_write_tokens) FROM responses WHERE {F}",
-         20, 0, "percentunit", decimals=0),
-    bars("Spend by day", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 4, 12, unit="currencyUSD", desc=SPEND_DESC),
-    bars("Working time by day", f"SELECT {DAY} AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1, 2 ORDER BY 1",
-         12, 4, 12, unit="suffix: h", colors=CATS),
-    ranked("Spend by project", f"SELECT project AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 0, 13, 12, unit="currencyUSD"),
-    ranked("Spend by agent", f"SELECT agent AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 12, 13, 12, unit="currencyUSD"),
-    sessions_table("Most expensive sessions", 22, 15),
-])
-
 # ------------------------------------------------------------------ Spend
 TYPES = [("Cache reads", "usd_cache_read"), ("Cache writes, 5 min", "usd_cache_write_5m"), ("Cache writes, 1 hour", "usd_cache_write_1h"),
          ("Output, visible", "usd_output_visible"), ("Output, thinking", "usd_output_thinking"), ("Uncached input", "usd_input"),
@@ -588,5 +570,65 @@ dashboard("lm-budget", "Budget", [
             sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share
             FROM responses WHERE {FP} GROUP BY 1 ORDER BY 1 DESC""", 0, 24, h=8,
           units={"spend": "currencyUSD", "spend_per_session": "currencyUSD", "output_tokens": "short", "subagent_share": "percentunit"}),
+])
+# ------------------------------------------------------------------ Overview
+# The page to look at first: the main numbers and charts from every other dashboard, most important first.
+
+
+def section(title, y):
+    _id[0] += 1
+    return {"id": _id[0], "type": "row", "title": title, "collapsed": False, "gridPos": {"x": 0, "y": y, "w": 24, "h": 1}, "panels": []}
+
+
+dashboard("lm-overview", "Overview", [
+    stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
+    stat("Spend per working hour", f"SELECT (SELECT sum(usd) FROM responses WHERE {F}) / (SELECT sum(secs) / 3600.0 FROM segments WHERE {F} AND category IN {WORK})",
+         4, 0, "currencyUSD"),
+    stat("Extra paid for cache misses", f"SELECT sum(usd_cache_miss) FROM responses WHERE {F}", 8, 0, "currencyUSD", desc=MISS_DESC),
+    stat("Working time", f"SELECT sum(secs) FROM segments WHERE {F} AND category IN {WORK}", 12, 0, "hours",
+         desc="Time the model was generating or a tool was running. Excludes waiting and sleep."),
+    stat("Agents working at once, average", f"SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE {F} AND category IN {WORK} GROUP BY {HOUR})",
+         16, 0, decimals=1, desc="Agent-hours of working time per hour, averaged over the hours in which any agent worked."),
+    stat("Sessions", f"SELECT count(DISTINCT session_id) FROM responses WHERE {F}", 20, 0),
+    stat("Subagent share of spend", f"SELECT sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) FROM responses WHERE {F}", 24, 0, "percentunit", decimals=0),
+    stat("Average wait for your reply", f"SELECT avg(response_secs) FROM turns WHERE {FT}", 28, 0, "s", decimals=0,
+         desc="Time a finished turn sat waiting for your next message, not counting time the Mac was asleep."),
+    stat("Tool failure rate", f"SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE {F}", 32, 0, "percentunit", decimals=1),
+
+    section("Spend and work by day", 9),
+    bars("Spend by day, by model", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 10, 12, unit="currencyUSD", desc=SPEND_DESC),
+    bars("Working time by day", f"SELECT {DAY} AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1, 2 ORDER BY 1",
+         12, 10, 12, unit="suffix: h", colors=CATS),
+    bars("Agents working at once, by hour", f"SELECT {HOUR} AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v "
+         f"FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1, 2 ORDER BY 1", 0, 19, h=8, unit="short",
+         desc="Agent-hours of working time in each hour, which is the average number of agents working during it."),
+
+    section("Where the spend goes", 27),
+    ranked("Spend by project", f"SELECT project AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 0, 28, unit="currencyUSD"),
+    ranked("Spend by agent", f"SELECT agent AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 12, 28, unit="currencyUSD"),
+    ranked("Spend by activity", f"SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 0, 37, unit="currencyUSD",
+           desc="Spend of the API responses that called each tool. A response that called several tools is shared equally between them."),
+    ranked("Spend by token type", f"SELECT k, v FROM ({type_tot}) WHERE v > 0 ORDER BY 2 DESC", 12, 37, unit="currencyUSD"),
+
+    section("Sessions", 46),
+    dict(timeline_all, gridPos={"x": 0, "y": 47, "w": 24, "h": 12}),
+    sessions_table("Most expensive sessions", 59, 15),
+
+    section("Waste and waiting", 69),
+    ranked("Cache miss cost by time since the last response", f"SELECT substr({GAP6}, 4) AS k, sum(usd_cache_miss) AS v FROM responses "
+           f"WHERE {F} AND cache_event = 'miss' GROUP BY {GAP6} ORDER BY {GAP6}", 0, 70, h=8, unit="currencyUSD", desc=MISS_DESC),
+    distribution("Turns by how long they waited for your reply", "turns", "response_secs / 60.0", [1, 5, 15, 60, 240], " min", FT + " AND response_secs IS NOT NULL", 12, 70),
+    bars("Spend by day, by prompt size", f"SELECT {DAY} AS time, substr({SIZE}, 4) AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, {SIZE} ORDER BY 1",
+         0, 78, 12, unit="currencyUSD", desc="Prompt size is the input tokens sent with a response, cached or not. Larger prompts cost more on every turn."),
+    bars("Errors and interruptions by day", f"SELECT time, k, v FROM (SELECT {DAY} AS time, kind AS k, count(*) AS v FROM events WHERE {FX} GROUP BY 1, 2 "
+         f"UNION ALL SELECT {DAY}, 'Tool call failed', sum(error) FROM tool_calls WHERE {F} GROUP BY 1) WHERE v > 0 ORDER BY 1", 12, 78, 12, unit="short"),
+
+    section("Models", 87),
+    table("By model and effort", f"""SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend,
+            sum(output_tokens) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output,
+            sum(thinking_tokens) * 1.0 / sum(output_tokens) AS thinking_share, sum(usd) / count(*) AS spend_per_response
+            FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY spend DESC""", 0, 88, h=7,
+          units={"responses": "short", "spend": "currencyUSD", "tokens_per_second": "short", "wait_before_output": "s",
+                 "thinking_share": "percentunit", "spend_per_response": "currencyUSD"}, desc=SPEED_DESC),
 ])
 print("wrote", len(os.listdir(os.path.join(HERE, "dashboards"))), "dashboards")

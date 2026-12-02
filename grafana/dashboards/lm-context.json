@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 101,
+   "id": 90,
    "type": "stat",
    "title": "Prompt size per response",
    "datasource": {
@@ -124,7 +124,7 @@
    "description": "Input tokens sent with each API response, cached or not. The whole conversation so far is sent every time."
   },
   {
-   "id": 102,
+   "id": 91,
    "type": "stat",
    "title": "Largest prompt",
    "datasource": {
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": 103,
+   "id": 92,
    "type": "stat",
    "title": "Spend from prompts over 200k",
    "datasource": {
@@ -227,7 +227,7 @@
    }
   },
   {
-   "id": 104,
+   "id": 93,
    "type": "stat",
    "title": "Spend per response over 200k",
    "datasource": {
@@ -279,7 +279,7 @@
    }
   },
   {
-   "id": 105,
+   "id": 94,
    "type": "stat",
    "title": "Compactions",
    "datasource": {
@@ -330,7 +330,7 @@
    }
   },
   {
-   "id": 106,
+   "id": 95,
    "type": "stat",
    "title": "Time spent compacting",
    "datasource": {
@@ -382,7 +382,7 @@
    }
   },
   {
-   "id": 107,
+   "id": 96,
    "type": "timeseries",
    "title": "Spend by day, by prompt size",
    "datasource": {
@@ -447,7 +447,7 @@
    "interval": "1d"
   },
   {
-   "id": 108,
+   "id": 97,
    "type": "table",
    "title": "By prompt size",
    "datasource": {
@@ -567,7 +567,7 @@
    ]
   },
   {
-   "id": 109,
+   "id": 98,
    "type": "timeseries",
    "title": "Prompt size per response, daily average",
    "datasource": {
@@ -626,7 +626,7 @@
    "interval": "1d"
   },
   {
-   "id": 110,
+   "id": 99,
    "type": "table",
    "title": "Sessions by largest prompt",
    "datasource": {

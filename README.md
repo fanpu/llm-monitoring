@@ -91,7 +91,7 @@ Spend is broken down by model, token type, project, agent (main session or subag
 
 | Dashboard | What it answers |
 |---|---|
-| Overview | How much did I spend and how long did agents work, by day, project and agent? |
+| Overview | The one page to check: spend, working time, how many agents ran at once, where the money went, the busiest and most expensive sessions, cache misses, your reply times, errors and models. |
 | Spend | Where does the money go, by model, token type, agent, project and activity? |
 | Budget | Spend this month, per day, by week and by month. Follows the calendar, not the time picker. |
 | Subagents | How many subagent runs, what each cost and did, and which sessions fan out most. |

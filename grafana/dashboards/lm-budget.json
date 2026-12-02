@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 136,
+   "id": 125,
    "type": "stat",
    "title": "This month so far",
    "datasource": {
@@ -124,7 +124,7 @@
    "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
   },
   {
-   "id": 137,
+   "id": 126,
    "type": "stat",
    "title": "Per day this month",
    "datasource": {
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": 138,
+   "id": 127,
    "type": "stat",
    "title": "Month total at this daily rate",
    "datasource": {
@@ -227,7 +227,7 @@
    "description": "This month's spend per day so far, multiplied by the number of days in the month. Arithmetic, not a forecast."
   },
   {
-   "id": 139,
+   "id": 128,
    "type": "stat",
    "title": "Last month",
    "datasource": {
@@ -278,7 +278,7 @@
    }
   },
   {
-   "id": 140,
+   "id": 129,
    "type": "stat",
    "title": "Last 7 days",
    "datasource": {
@@ -329,7 +329,7 @@
    }
   },
   {
-   "id": 141,
+   "id": 130,
    "type": "stat",
    "title": "The 7 days before that",
    "datasource": {
@@ -380,7 +380,7 @@
    }
   },
   {
-   "id": 142,
+   "id": 131,
    "type": "timeseries",
    "title": "Spend this month, running total",
    "datasource": {
@@ -441,7 +441,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 143,
+   "id": 132,
    "type": "timeseries",
    "title": "Spend by day this month",
    "datasource": {
@@ -508,7 +508,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 144,
+   "id": 133,
    "type": "timeseries",
    "title": "Spend by week, last 12 weeks",
    "datasource": {
@@ -575,7 +575,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 145,
+   "id": 134,
    "type": "timeseries",
    "title": "Spend by month, by project",
    "datasource": {
@@ -642,7 +642,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 146,
+   "id": 135,
    "type": "table",
    "title": "By month",
    "datasource": {

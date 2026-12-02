@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 124,
+   "id": 113,
    "type": "stat",
    "title": "Tool calls that failed",
    "datasource": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": 125,
+   "id": 114,
    "type": "stat",
    "title": "Tool failure rate",
    "datasource": {
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": 126,
+   "id": 115,
    "type": "stat",
    "title": "API errors",
    "datasource": {
@@ -227,7 +227,7 @@
    "description": "Requests the API rejected, including rate limits."
   },
   {
-   "id": 127,
+   "id": 116,
    "type": "stat",
    "title": "Permission denials",
    "datasource": {
@@ -278,7 +278,7 @@
    }
   },
   {
-   "id": 128,
+   "id": 117,
    "type": "stat",
    "title": "Interrupted by you",
    "datasource": {
@@ -329,7 +329,7 @@
    }
   },
   {
-   "id": 129,
+   "id": 118,
    "type": "stat",
    "title": "Calls that asked you first",
    "datasource": {
@@ -380,7 +380,7 @@
    }
   },
   {
-   "id": 130,
+   "id": 119,
    "type": "timeseries",
    "title": "Errors and interruptions by day",
    "datasource": {
@@ -445,7 +445,7 @@
    "interval": "1d"
   },
   {
-   "id": 131,
+   "id": 120,
    "type": "table",
    "title": "Failures by tool",
    "datasource": {
@@ -527,7 +527,7 @@
    ]
   },
   {
-   "id": 132,
+   "id": 121,
    "type": "table",
    "title": "Shell failures by program",
    "datasource": {
@@ -609,7 +609,7 @@
    ]
   },
   {
-   "id": 133,
+   "id": 122,
    "type": "barchart",
    "title": "API errors by kind",
    "datasource": {
@@ -684,7 +684,7 @@
    }
   },
   {
-   "id": 134,
+   "id": 123,
    "type": "barchart",
    "title": "Permission denials by reason",
    "datasource": {
@@ -759,7 +759,7 @@
    }
   },
   {
-   "id": 135,
+   "id": 124,
    "type": "table",
    "title": "Latest errors and interruptions",
    "datasource": {

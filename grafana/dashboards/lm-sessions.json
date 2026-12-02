@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 41,
+   "id": 30,
    "type": "table",
    "title": "Sessions in this time range, by spend",
    "datasource": {

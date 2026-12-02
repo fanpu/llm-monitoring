@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 78,
+   "id": 67,
    "type": "stat",
    "title": "Most agents working in one hour",
    "datasource": {
@@ -124,7 +124,7 @@
    "description": "Agent-hours of working time in the busiest hour. 3.0 means three agents working for the whole hour, or six for half of it."
   },
   {
-   "id": 79,
+   "id": 68,
    "type": "stat",
    "title": "Agents working, average over active hours",
    "datasource": {
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": 80,
+   "id": 69,
    "type": "stat",
    "title": "Turns",
    "datasource": {
@@ -227,7 +227,7 @@
    "description": "A turn is the stretch a main session runs on its own after one of your messages."
   },
   {
-   "id": 81,
+   "id": 70,
    "type": "stat",
    "title": "Average turn length",
    "datasource": {
@@ -279,7 +279,7 @@
    }
   },
   {
-   "id": 82,
+   "id": 71,
    "type": "stat",
    "title": "Longest turn",
    "datasource": {
@@ -331,7 +331,7 @@
    }
   },
   {
-   "id": 83,
+   "id": 72,
    "type": "stat",
    "title": "Average wait for your reply",
    "datasource": {
@@ -384,7 +384,7 @@
    "description": "Time a finished turn sat waiting for your next message, not counting time the Mac was asleep."
   },
   {
-   "id": 84,
+   "id": 73,
    "type": "timeseries",
    "title": "Agents working at once, by hour",
    "datasource": {
@@ -450,7 +450,7 @@
    "interval": "1d"
   },
   {
-   "id": 77,
+   "id": 66,
    "type": "state-timeline",
    "title": "Busiest sessions",
    "datasource": {
@@ -553,7 +553,7 @@
    "description": "What each main session was doing over time, for the 12 sessions with the most active time in the range."
   },
   {
-   "id": 85,
+   "id": 74,
    "type": "barchart",
    "title": "Turns by length",
    "datasource": {
@@ -630,7 +630,7 @@
    "description": "How long main sessions ran on their own after each of your messages, not counting time the Mac was asleep."
   },
   {
-   "id": 86,
+   "id": 75,
    "type": "barchart",
    "title": "Turns by how long they waited for your reply",
    "datasource": {
@@ -706,7 +706,7 @@
    }
   },
   {
-   "id": 87,
+   "id": 76,
    "type": "barchart",
    "title": "Time agents spent waiting for you, by hour of day",
    "datasource": {
@@ -782,7 +782,7 @@
    }
   },
   {
-   "id": 88,
+   "id": 77,
    "type": "barchart",
    "title": "Working time by hour of day",
    "datasource": {
@@ -858,7 +858,7 @@
    }
   },
   {
-   "id": 89,
+   "id": 78,
    "type": "table",
    "title": "Working hours by hour and weekday",
    "datasource": {
@@ -1042,7 +1042,7 @@
    ]
   },
   {
-   "id": 90,
+   "id": 79,
    "type": "table",
    "title": "Spend by hour and weekday",
    "datasource": {

@@ -15,6 +15,8 @@ bad = 0
 for path in sorted(glob.glob(os.path.join(HERE, "dashboards", "*.json"))):
     d = json.load(open(path))
     for p in d["panels"]:
+        if p["type"] == "row":
+            continue
         t = dict(p["targets"][0])
         for k, v in sub.items():
             t["queryText"] = t["queryText"].replace(k, v)

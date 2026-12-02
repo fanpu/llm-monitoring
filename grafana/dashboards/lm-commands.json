@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 91,
+   "id": 80,
    "type": "stat",
    "title": "Shell commands run",
    "datasource": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": 92,
+   "id": 81,
    "type": "stat",
    "title": "Time running them",
    "datasource": {
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": 93,
+   "id": 82,
    "type": "stat",
    "title": "Seconds per command",
    "datasource": {
@@ -227,7 +227,7 @@
    }
   },
   {
-   "id": 94,
+   "id": 83,
    "type": "stat",
    "title": "Commands that failed",
    "datasource": {
@@ -278,7 +278,7 @@
    }
   },
   {
-   "id": 95,
+   "id": 84,
    "type": "stat",
    "title": "Failure rate",
    "datasource": {
@@ -330,7 +330,7 @@
    }
   },
   {
-   "id": 96,
+   "id": 85,
    "type": "stat",
    "title": "Different programs",
    "datasource": {
@@ -381,7 +381,7 @@
    }
   },
   {
-   "id": 97,
+   "id": 86,
    "type": "barchart",
    "title": "Time by program",
    "datasource": {
@@ -457,7 +457,7 @@
    "description": "The program is the first real command in the line, after any cd, variable assignments and wrappers such as sudo."
   },
   {
-   "id": 98,
+   "id": 87,
    "type": "barchart",
    "title": "Calls by program",
    "datasource": {
@@ -532,7 +532,7 @@
    }
   },
   {
-   "id": 99,
+   "id": 88,
    "type": "timeseries",
    "title": "Time by day, top programs",
    "datasource": {
@@ -597,7 +597,7 @@
    "interval": "1d"
   },
   {
-   "id": 100,
+   "id": 89,
    "type": "table",
    "title": "Programs",
    "datasource": {

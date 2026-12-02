@@ -133,7 +133,7 @@
  },
  "panels": [
   {
-   "id": 26,
+   "id": 15,
    "type": "stat",
    "title": "Counted time",
    "datasource": {
@@ -186,7 +186,7 @@
    "description": "Time in the categories selected above."
   },
   {
-   "id": 27,
+   "id": 16,
    "type": "stat",
    "title": "Working time",
    "datasource": {
@@ -238,7 +238,7 @@
    }
   },
   {
-   "id": 28,
+   "id": 17,
    "type": "stat",
    "title": "Model generating",
    "datasource": {
@@ -290,7 +290,7 @@
    }
   },
   {
-   "id": 29,
+   "id": 18,
    "type": "stat",
    "title": "Running commands",
    "datasource": {
@@ -342,7 +342,7 @@
    }
   },
   {
-   "id": 30,
+   "id": 19,
    "type": "stat",
    "title": "Waiting for you",
    "datasource": {
@@ -394,7 +394,7 @@
    }
   },
   {
-   "id": 31,
+   "id": 20,
    "type": "stat",
    "title": "Spend per working hour",
    "datasource": {
@@ -445,7 +445,7 @@
    }
   },
   {
-   "id": 32,
+   "id": 21,
    "type": "timeseries",
    "title": "Time by day",
    "datasource": {
@@ -616,7 +616,7 @@
    "interval": "1d"
   },
   {
-   "id": 33,
+   "id": 22,
    "type": "table",
    "title": "Where the time went",
    "datasource": {
@@ -710,7 +710,7 @@
    ]
   },
   {
-   "id": 34,
+   "id": 23,
    "type": "table",
    "title": "Slowest tool calls",
    "datasource": {

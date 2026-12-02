@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 54,
+   "id": 43,
    "type": "stat",
    "title": "Subagent runs",
    "datasource": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": 55,
+   "id": 44,
    "type": "stat",
    "title": "Spend on subagents",
    "datasource": {
@@ -175,7 +175,7 @@
    "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
   },
   {
-   "id": 56,
+   "id": 45,
    "type": "stat",
    "title": "Share of all spend",
    "datasource": {
@@ -227,7 +227,7 @@
    }
   },
   {
-   "id": 57,
+   "id": 46,
    "type": "stat",
    "title": "Spend per run",
    "datasource": {
@@ -278,7 +278,7 @@
    }
   },
   {
-   "id": 58,
+   "id": 47,
    "type": "stat",
    "title": "Working time per run",
    "datasource": {
@@ -330,7 +330,7 @@
    }
   },
   {
-   "id": 59,
+   "id": 48,
    "type": "stat",
    "title": "Runs per session that used them",
    "datasource": {
@@ -381,7 +381,7 @@
    }
   },
   {
-   "id": 60,
+   "id": 49,
    "type": "timeseries",
    "title": "Subagent spend by day",
    "datasource": {
@@ -446,7 +446,7 @@
    "interval": "1d"
   },
   {
-   "id": 61,
+   "id": 50,
    "type": "timeseries",
    "title": "Subagent runs by day",
    "datasource": {
@@ -511,7 +511,7 @@
    "interval": "1d"
   },
   {
-   "id": 62,
+   "id": 51,
    "type": "barchart",
    "title": "Runs by spend",
    "datasource": {
@@ -587,7 +587,7 @@
    }
   },
   {
-   "id": 63,
+   "id": 52,
    "type": "barchart",
    "title": "Runs by working time",
    "datasource": {
@@ -663,7 +663,7 @@
    }
   },
   {
-   "id": 64,
+   "id": 53,
    "type": "table",
    "title": "Most expensive runs",
    "datasource": {
@@ -889,7 +889,7 @@
    ]
   },
   {
-   "id": 65,
+   "id": 54,
    "type": "table",
    "title": "Sessions by subagent spend",
    "datasource": {

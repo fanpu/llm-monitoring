@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 12,
+   "id": 1,
    "type": "stat",
    "title": "Spend, API list price",
    "datasource": {
@@ -124,7 +124,7 @@
    "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
   },
   {
-   "id": 13,
+   "id": 2,
    "type": "stat",
    "title": "Per API response",
    "datasource": {
@@ -176,7 +176,7 @@
    }
   },
   {
-   "id": 14,
+   "id": 3,
    "type": "stat",
    "title": "API responses",
    "datasource": {
@@ -227,7 +227,7 @@
    }
   },
   {
-   "id": 15,
+   "id": 4,
    "type": "stat",
    "title": "Prompt cache share of spend",
    "datasource": {
@@ -279,7 +279,7 @@
    }
   },
   {
-   "id": 16,
+   "id": 5,
    "type": "stat",
    "title": "Output share of spend",
    "datasource": {
@@ -331,7 +331,7 @@
    }
   },
   {
-   "id": 17,
+   "id": 6,
    "type": "stat",
    "title": "Prompt size per response",
    "datasource": {
@@ -383,7 +383,7 @@
    "description": "Average input tokens per API response, cached or not. Larger prompts cost more on every turn."
   },
   {
-   "id": 18,
+   "id": 7,
    "type": "timeseries",
    "title": "Spend by day, by model",
    "datasource": {
@@ -448,7 +448,7 @@
    "interval": "1d"
   },
   {
-   "id": 19,
+   "id": 8,
    "type": "timeseries",
    "title": "Spend by day, by token type",
    "datasource": {
@@ -513,7 +513,7 @@
    "interval": "1d"
   },
   {
-   "id": 20,
+   "id": 9,
    "type": "timeseries",
    "title": "Spend by day, by agent",
    "datasource": {
@@ -578,7 +578,7 @@
    "interval": "1d"
   },
   {
-   "id": 21,
+   "id": 10,
    "type": "timeseries",
    "title": "Spend by day, by project",
    "datasource": {
@@ -643,7 +643,7 @@
    "interval": "1d"
   },
   {
-   "id": 22,
+   "id": 11,
    "type": "barchart",
    "title": "Spend by token type",
    "datasource": {
@@ -718,7 +718,7 @@
    }
   },
   {
-   "id": 23,
+   "id": 12,
    "type": "barchart",
    "title": "Spend by model",
    "datasource": {
@@ -793,7 +793,7 @@
    }
   },
   {
-   "id": 24,
+   "id": 13,
    "type": "barchart",
    "title": "Spend by activity",
    "datasource": {
@@ -869,7 +869,7 @@
    "description": "Spend of the API responses that called each tool. A response that called several tools is shared equally between them. Most of a response's cost is re-reading the conversation so far."
   },
   {
-   "id": 25,
+   "id": 14,
    "type": "table",
    "title": "By model",
    "datasource": {

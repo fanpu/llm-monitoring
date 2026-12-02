@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 66,
+   "id": 55,
    "type": "stat",
    "title": "Spend on cache writes",
    "datasource": {
@@ -124,7 +124,7 @@
    "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
   },
   {
-   "id": 67,
+   "id": 56,
    "type": "stat",
    "title": "Extra paid for cache misses",
    "datasource": {
@@ -176,7 +176,7 @@
    "description": "A cache miss is a response that wrote most of the previous prompt to the cache again and read little of it, which happens when the cached conversation has expired. The cost shown is what those tokens cost as a cache write beyond what they would have cost as a cache read."
   },
   {
-   "id": 68,
+   "id": 57,
    "type": "stat",
    "title": "Cache misses",
    "datasource": {
@@ -228,7 +228,7 @@
    "description": "A cache miss is a response that wrote most of the previous prompt to the cache again and read little of it, which happens when the cached conversation has expired. The cost shown is what those tokens cost as a cache write beyond what they would have cost as a cache read."
   },
   {
-   "id": 69,
+   "id": 58,
    "type": "stat",
    "title": "Spend on cache reads",
    "datasource": {
@@ -279,7 +279,7 @@
    }
   },
   {
-   "id": 70,
+   "id": 59,
    "type": "stat",
    "title": "First write of new runs",
    "datasource": {
@@ -331,7 +331,7 @@
    "description": "Cache writes on the first response of each session and subagent run. Every run pays this once."
   },
   {
-   "id": 71,
+   "id": 60,
    "type": "stat",
    "title": "Input read from cache",
    "datasource": {
@@ -383,7 +383,7 @@
    }
   },
   {
-   "id": 72,
+   "id": 61,
    "type": "timeseries",
    "title": "Extra paid for cache misses, by time since the previous response",
    "datasource": {
@@ -449,7 +449,7 @@
    "interval": "1d"
   },
   {
-   "id": 73,
+   "id": 62,
    "type": "barchart",
    "title": "Miss cost by time since the previous response",
    "datasource": {
@@ -525,7 +525,7 @@
    "description": "A cache miss is a response that wrote most of the previous prompt to the cache again and read little of it, which happens when the cached conversation has expired. The cost shown is what those tokens cost as a cache write beyond what they would have cost as a cache read."
   },
   {
-   "id": 74,
+   "id": 63,
    "type": "barchart",
    "title": "Miss cost by agent",
    "datasource": {
@@ -600,7 +600,7 @@
    }
   },
   {
-   "id": 75,
+   "id": 64,
    "type": "table",
    "title": "Sessions that paid most for cache misses",
    "datasource": {
@@ -764,7 +764,7 @@
    ]
   },
   {
-   "id": 76,
+   "id": 65,
    "type": "table",
    "title": "Largest single misses",
    "datasource": {

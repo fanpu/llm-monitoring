@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 35,
+   "id": 24,
    "type": "stat",
    "title": "Tool calls",
    "datasource": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": 36,
+   "id": 25,
    "type": "stat",
    "title": "Time in tool calls",
    "datasource": {
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": 37,
+   "id": 26,
    "type": "stat",
    "title": "Spend on tool-calling responses",
    "datasource": {
@@ -226,7 +226,7 @@
    }
   },
   {
-   "id": 38,
+   "id": 27,
    "type": "stat",
    "title": "Spend on replies with no tool call",
    "datasource": {
@@ -277,7 +277,7 @@
    }
   },
   {
-   "id": 39,
+   "id": 28,
    "type": "table",
    "title": "Tools",
    "datasource": {
@@ -422,7 +422,7 @@
    ]
   },
   {
-   "id": 40,
+   "id": 29,
    "type": "timeseries",
    "title": "Tool calls by day",
    "datasource": {

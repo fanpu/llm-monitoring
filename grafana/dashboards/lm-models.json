@@ -72,7 +72,7 @@
  },
  "panels": [
   {
-   "id": 111,
+   "id": 100,
    "type": "stat",
    "title": "Output tokens per second",
    "datasource": {
@@ -124,7 +124,7 @@
    "description": "Output tokens divided by the time the model spent producing output, thinking included. The wait before output starts is only measurable when a response begins with thinking or a tool call."
   },
   {
-   "id": 112,
+   "id": 101,
    "type": "stat",
    "title": "Wait before output starts",
    "datasource": {
@@ -177,7 +177,7 @@
    "description": "Output tokens divided by the time the model spent producing output, thinking included. The wait before output starts is only measurable when a response begins with thinking or a tool call."
   },
   {
-   "id": 113,
+   "id": 102,
    "type": "stat",
    "title": "Seconds generating per response",
    "datasource": {
@@ -229,7 +229,7 @@
    }
   },
   {
-   "id": 114,
+   "id": 103,
    "type": "stat",
    "title": "Output tokens per response",
    "datasource": {
@@ -280,7 +280,7 @@
    }
   },
   {
-   "id": 115,
+   "id": 104,
    "type": "stat",
    "title": "Thinking share of output",
    "datasource": {
@@ -332,7 +332,7 @@
    }
   },
   {
-   "id": 116,
+   "id": 105,
    "type": "stat",
    "title": "Responses",
    "datasource": {
@@ -383,7 +383,7 @@
    }
   },
   {
-   "id": 117,
+   "id": 106,
    "type": "timeseries",
    "title": "Output tokens per second, by model",
    "datasource": {
@@ -443,7 +443,7 @@
    "interval": "1d"
   },
   {
-   "id": 118,
+   "id": 107,
    "type": "timeseries",
    "title": "Wait before output starts, by model",
    "datasource": {
@@ -503,7 +503,7 @@
    "interval": "1d"
   },
   {
-   "id": 119,
+   "id": 108,
    "type": "barchart",
    "title": "Output tokens per second by hour of day",
    "datasource": {
@@ -579,7 +579,7 @@
    }
   },
   {
-   "id": 120,
+   "id": 109,
    "type": "barchart",
    "title": "Wait before output starts by hour of day",
    "datasource": {
@@ -655,7 +655,7 @@
    }
   },
   {
-   "id": 121,
+   "id": 110,
    "type": "table",
    "title": "By model and effort",
    "datasource": {
@@ -815,7 +815,7 @@
    ]
   },
   {
-   "id": 122,
+   "id": 111,
    "type": "timeseries",
    "title": "Spend by day, by effort level",
    "datasource": {
@@ -880,7 +880,7 @@
    "interval": "1d"
   },
   {
-   "id": 123,
+   "id": 112,
    "type": "timeseries",
    "title": "Thinking and visible output tokens by day",
    "datasource": {
