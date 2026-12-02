@@ -4,20 +4,19 @@
 
 It reads the transcripts Claude Code already writes to `~/.claude/projects`. It needs no hooks, changes nothing about how sessions run, and covers past sessions as well as new ones. Everything stays on your machine.
 
-You get three views of the same data.
+You get two views of the same data.
 
-- A terminal summary (`claude-time --text`).
-- A built-in web page with six tabs (Overview, Time, Spend, Tokens, Tools, Sessions).
-- Grafana dashboards backed by a SQLite database, for a time-range picker, drill-down, and panels you can edit.
+- A terminal summary (`claude-time`).
+- Grafana dashboards backed by a SQLite database (Overview, Spend, Time, Tools, Sessions, and a per-session drill-down), with a time-range picker and panels you can edit.
 
 ## Quick start
 
 The parser needs Python 3.10 or later and has no dependencies.
 
 ```
-python3 claude_time.py --text            # summary of the last 7 days
-python3 claude_time.py --text --days 30 --project my-repo
-python3 claude_time.py                   # build the web page and open it
+python3 claude_time.py                   # summary of the last 7 days
+python3 claude_time.py --days 30 --project my-repo
+python3 claude_time.py --days 0          # all time
 ```
 
 The first run reads every transcript and can take 10 to 20 seconds. Later runs re-read only sessions that changed.
@@ -35,19 +34,16 @@ python3 install.py
 2. It starts a launchd service that rebuilds the data every 10 minutes.
 3. If Grafana is installed, it starts a Grafana server on `http://127.0.0.1:8379` with the SQLite plugin and the dashboards loaded.
 
-`python3 install.py --page` also serves the built-in page on `http://127.0.0.1:8378`. Without it, `claude-time` still builds and opens the page on demand.
-
 `python3 install.py --uninstall` stops and removes the services. Your data and Grafana itself are left in place.
 
-The servers listen on localhost only and have no sign-in. They show prompts and command lines from your sessions, so do not put them on the public internet.
+Grafana listens on localhost only and has no sign-in. It shows prompts and command lines from your sessions, so do not put it on the public internet.
 
 ### Tailscale
 
-To reach the pages from your other devices, forward the ports over your tailnet.
+To reach Grafana from your other devices, forward its port over your tailnet.
 
 ```
 tailscale serve --bg --https=8444 http://127.0.0.1:8379     # Grafana
-tailscale serve --bg --https=8443 http://127.0.0.1:8378     # built-in page, if installed with --page
 tailscale serve --https=8444 off                            # stop forwarding
 ```
 
@@ -99,7 +95,7 @@ The schema is in `claude_time.py` under `SCHEMA`. Grafana reads the file through
 - `grafana/check_queries.py` runs every panel's query through Grafana and reports errors or empty results.
 - Dashboards edited in the Grafana UI are overwritten the next time the generator runs. Save your own panels under a new dashboard name.
 
-Grafana's "Last 7 days" is a rolling 168 hours. The built-in page counts 7 calendar days, so the two totals differ.
+Grafana's "Last 7 days" is a rolling 168 hours. The terminal summary counts 7 calendar days, so the two totals differ.
 
 ## Limits
 
@@ -114,9 +110,7 @@ Grafana's "Last 7 days" is a rolling 168 hours. The built-in page counts 7 calen
 
 | Path | What |
 |---|---|
-| `claude_time.py` | parser, classifier, pricing, text report, web server |
-| `dashboard.html` | the built-in page |
+| `claude_time.py` | parser, classifier, pricing, terminal summary, database export |
 | `install.py` | service installer for macOS |
 | `grafana/` | dashboard generator, query checker, generated dashboards |
 | `~/.claude/cache/claude-time/` | parse cache, SQLite database, Grafana state (not in the repo) |
-| `~/.claude/time-dashboard/` | the built page and its data (not in the repo) |

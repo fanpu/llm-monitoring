@@ -2,19 +2,17 @@
 """claude-time: where the time goes in Claude Code sessions.
 
 Reads the transcripts Claude Code already writes under ~/.claude/projects,
-classifies every second of each session into a category, and writes a local
-dashboard. Stdlib only. Nothing is estimated: every number comes from recorded
+classifies every second of each session into a category, prints a summary, and
+writes a SQLite database for Grafana. Stdlib only. Nothing is estimated: every number comes from recorded
 timestamps, and time that cannot be attributed is reported as such.
 """
-import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, sqlite3, subprocess, sys, time, webbrowser
+import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, sqlite3, subprocess, sys, time
 from collections import defaultdict
 
 HOME = os.path.expanduser("~")
 PROJECTS = os.path.join(HOME, ".claude", "projects")
 CACHE = os.path.join(HOME, ".claude", "cache", "claude-time")
-OUT = os.path.join(HOME, ".claude", "time-dashboard")
 DB = os.path.join(CACHE, "claude_time.db")
-HERE = os.path.dirname(os.path.realpath(__file__))
 CACHE_VERSION = 6
 
 # Top-level categories, in display order.
@@ -431,7 +429,6 @@ def build(verbose=True):
     sleep_starts = [s[0] for s in sleeps]
     mains = sorted(glob.glob(os.path.join(PROJECTS, "*", "*.jsonl")))
     sessions, rows, toolrows, tokrows, slow = [], [], [], [], []
-    seg_out = {}
     db = {"segments": [], "responses": [], "response_tools": [], "tool_calls": []}
     parsed = 0
     t_start = time.time()
@@ -467,7 +464,6 @@ def build(verbose=True):
         tacc = defaultdict(lambda: [0, 0.0, 0.0, 0])  # (day, track, tool) -> [calls, secs, max, prompted]
         # (day, track, model, agent, activity) -> [responses, in, out, cread, cwrite, thinking, usd, unpriced, 7 cost components]
         kacc = defaultdict(lambda: [0.0] * 15)
-        timeline = []
         for track, data, sp in [(0, main, merged)] + [(1, s, None) for s in subs]:
             segs, calls = classify(data["events"], sp)
             agent = data.get("agent", "Main session")
@@ -481,12 +477,6 @@ def build(verbose=True):
                             db["segments"].append((p, q, q - p, sid, project, agent, CAT_LABEL[c2], d2))
                         for day, p, q in day_split(x, y):
                             acc[(day, track, c2, d2)] += q - p
-                        if track == 0:
-                            ci = CATS.index(c2)
-                            if timeline and timeline[-1][2] == ci and timeline[-1][3] == d2 and abs(timeline[-1][1] - x) < 1e-6:
-                                timeline[-1][1] = y
-                            else:
-                                timeline.append([x, y, ci, d2])
             for st, dur, name, summ, prompted in calls:
                 db["tool_calls"].append((st, sid, project, agent, name, dur, summ, int(prompted)))
                 day = dt.datetime.fromtimestamp(st).strftime("%Y-%m-%d")
@@ -516,7 +506,6 @@ def build(verbose=True):
                         r[6] += sum(e[8]) * w
                         for i in range(7):
                             r[8 + i] += e[8][i] * w
-        timeline.sort()
         ev = main["events"]
         sessions.append({"id": sid, "project": project, "title": main["meta"]["title"] or "(no prompt text)",
                          "start": int(ev[0][1]), "end": int(ev[-1][1]), "humans": main["meta"]["humans"],
@@ -528,7 +517,6 @@ def build(verbose=True):
             toolrows.append([day, si, track, name, r[0], round(r[1], 1), round(r[2], 1), r[3]])
         for (day, track, model, agent, act), r in kacc.items():
             tokrows.append([day, si, track, model, agent, act] + [round(v, 2) for v in r[:6]] + [round(v, 5) for v in r[6:]])
-        seg_out[sid] = [[round(a, 1), round(b, 1), c, d] for a, b, c, d in timeline if b - a >= 0.05]
     if verbose:
         print(f"\r  {len(mains)} sessions, {parsed} transcript files re-read, {time.time() - t_start:.1f}s" + " " * 20, file=sys.stderr)
     slow.sort(reverse=True)
@@ -536,7 +524,7 @@ def build(verbose=True):
             "rows": rows, "tools": toolrows, "tokens": tokrows, "slow": slow[:3000],
             "sleepSince": int(sleep_since) if sleep_since else None}
     write_db(db, sessions)
-    return data, seg_out
+    return data
 
 
 def hour_split(a, b):
@@ -584,82 +572,6 @@ def write_db(db, sessions):
     con.commit()
     con.close()
     os.replace(tmp, DB)
-
-
-def write_dashboard(data, seg_out):
-    os.makedirs(os.path.join(OUT, "sessions"), exist_ok=True)
-    with open(os.path.join(OUT, "data.js"), "w") as fh:
-        fh.write("window.CT_DATA=" + json.dumps(data, separators=(",", ":")) + ";")
-    for sid, segs in seg_out.items():
-        p = os.path.join(OUT, "sessions", sid + ".js")
-        body = "window.CT_SESSION&&window.CT_SESSION(" + json.dumps(sid) + "," + json.dumps(segs, separators=(",", ":")) + ");"
-        try:
-            if open(p).read() == body:
-                continue
-        except Exception:
-            pass
-        with open(p, "w") as fh:
-            fh.write(body)
-    with open(os.path.join(HERE, "dashboard.html")) as src, open(os.path.join(OUT, "index.html"), "w") as dst:
-        dst.write(src.read())
-    return os.path.join(OUT, "index.html")
-
-
-def serve(port):
-    """Serve the dashboard on 127.0.0.1 and keep it fresh. The page is served at once from the last
-    build. If that build is over a minute old, a rebuild starts in the background (2 to 8 s) and the
-    page swaps the new data in when /stamp shows it has finished. A rebuild every 10 minutes keeps the
-    SQLite database fresh for Grafana and keeps saving the Mac's sleep log, which macOS only retains
-    for about a week."""
-    import functools, http.server, threading
-    lock, last, stamp = threading.Lock(), [0.0], [0]
-
-    def rebuild(max_age):
-        with lock:
-            if time.time() - last[0] < max_age:
-                return
-            try:
-                data, segs = build(verbose=False)
-                write_dashboard(data, segs)
-                last[0] = time.time()
-                stamp[0] = data["generated"]
-            except Exception as e:  # keep serving the previous build
-                print(f"rebuild failed: {e!r}", file=sys.stderr, flush=True)
-
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def do_GET(self):
-            path = self.path.split("?")[0]
-            if path == "/stamp":
-                body = str(stamp[0]).encode()   # equals CT_DATA.generated of the build now on disk
-                self.send_response(200)
-                self.send_header("Content-Type", "text/plain")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-            if path in ("/", "/index.html"):
-                threading.Thread(target=rebuild, args=(60,), daemon=True).start()
-            super().do_GET()
-
-        def end_headers(self):
-            self.send_header("Cache-Control", "no-store")
-            super().end_headers()
-
-        def log_message(self, *a):
-            pass
-
-    def periodic():
-        # Grafana reads the database directly and cannot ask for a rebuild, so keep it at most 10 minutes old.
-        # A rebuild is about 10 s of CPU, so this costs under 2% of one core.
-        while True:
-            time.sleep(600)
-            rebuild(540)
-
-    rebuild(0)
-    threading.Thread(target=periodic, daemon=True).start()
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=OUT))
-    print(f"claude-time serving http://127.0.0.1:{port}", file=sys.stderr, flush=True)
-    srv.serve_forever()
 
 
 def watch(interval=600):
@@ -739,28 +651,15 @@ def text_report(data, days, project):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--text", action="store_true", help="print a summary to the terminal instead of opening the dashboard")
-    ap.add_argument("--days", type=int, default=7, help="window for --text (0 = all time, default 7)")
-    ap.add_argument("--project", default="", help="substring filter on project path for --text")
-    ap.add_argument("--no-open", action="store_true", help="write the dashboard without opening it")
-    ap.add_argument("--serve", action="store_true", help="run as a local web server that rebuilds on page load")
-    ap.add_argument("--port", type=int, default=8378, help="port for --serve (default 8378)")
-    ap.add_argument("--watch", action="store_true", help="rebuild the database every 10 minutes, with no web server (for Grafana)")
+    ap.add_argument("--days", type=int, default=7, help="window for the summary (0 = all time, default 7)")
+    ap.add_argument("--project", default="", help="only projects whose path contains this text")
+    ap.add_argument("--watch", action="store_true", help="rebuild the database every 10 minutes and print nothing (for Grafana)")
+    ap.add_argument("--text", action="store_true", help=argparse.SUPPRESS)   # the summary is now the default
     a = ap.parse_args()
     if a.watch:
         watch()
         return
-    if a.serve:
-        serve(a.port)
-        return
-    data, seg_out = build()
-    if a.text:
-        text_report(data, a.days, a.project)
-        return
-    path = write_dashboard(data, seg_out)
-    print(path)
-    if not a.no_open:
-        webbrowser.open("file://" + path)
+    text_report(build(), a.days, a.project)
 
 
 if __name__ == "__main__":
