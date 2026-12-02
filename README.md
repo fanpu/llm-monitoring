@@ -11,8 +11,6 @@ You get two views of the same data.
 
 ![Overview dashboard: spend, working time and sessions, with spend by day, project and agent](docs/overview.png)
 
-The screenshots show demo data.
-
 | Spend | One session |
 |---|---|
 | ![Spend dashboard: spend by day split by model, token type, agent and project](docs/spend.png) | ![Session dashboard: a timeline of what one session was doing, with spend by agent and activity](docs/session.png) |
