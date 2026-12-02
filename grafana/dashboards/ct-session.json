@@ -433,31 +433,31 @@
        "type": "value",
        "options": {
         "Model generating": {
-         "color": "#257de0",
+         "color": "#338ced",
          "index": 0
         },
         "Writing code": {
-         "color": "#f47230",
+         "color": "#e76624",
          "index": 1
         },
         "Running commands": {
-         "color": "#00b894",
+         "color": "#00a888",
          "index": 2
         },
         "Reading and other tools": {
-         "color": "#f2a600",
+         "color": "#d28e05",
          "index": 3
         },
         "Waiting on subagents and background work": {
-         "color": "#ee7fac",
+         "color": "#e24d8b",
          "index": 4
         },
         "Waiting for you": {
-         "color": "#008a17",
+         "color": "#0aac23",
          "index": 5
         },
         "Mac asleep or unattributed": {
-         "color": "#b5bac2",
+         "color": "#6b7078",
          "index": 6
         }
        }
@@ -602,7 +602,7 @@
      "unit": "currencyUSD",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#257de0"
+      "fixedColor": "#338ced"
      },
      "min": 0
     },
@@ -677,7 +677,7 @@
      "unit": "currencyUSD",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#257de0"
+      "fixedColor": "#338ced"
      },
      "min": 0
     },

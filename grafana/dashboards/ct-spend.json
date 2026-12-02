@@ -683,7 +683,7 @@
      "unit": "currencyUSD",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#257de0"
+      "fixedColor": "#338ced"
      },
      "min": 0
     },
@@ -758,7 +758,7 @@
      "unit": "currencyUSD",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#257de0"
+      "fixedColor": "#338ced"
      },
      "min": 0
     },
@@ -833,7 +833,7 @@
      "unit": "currencyUSD",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#257de0"
+      "fixedColor": "#338ced"
      },
      "min": 0
     },

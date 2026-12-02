@@ -8,9 +8,10 @@ import json, os
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 DS = {"type": "frser-sqlite-datasource", "uid": "claude-time"}
-CATS = [("Model generating", "#257de0"), ("Writing code", "#f47230"), ("Running commands", "#00b894"),
-        ("Reading and other tools", "#f2a600"), ("Waiting on subagents and background work", "#ee7fac"),
-        ("Waiting for you", "#008a17"), ("Mac asleep or unattributed", "#b5bac2")]
+# Fixed colours for the time categories, chosen for Grafana's dark theme.
+CATS = [("Model generating", "#338ced"), ("Writing code", "#e76624"), ("Running commands", "#00a888"),
+        ("Reading and other tools", "#d28e05"), ("Waiting on subagents and background work", "#e24d8b"),
+        ("Waiting for you", "#0aac23"), ("Mac asleep or unattributed", "#6b7078")]
 WORK = "('Model generating','Writing code','Running commands','Reading and other tools')"
 
 # Filters shared by every query. $__from and $__to are the dashboard time range in milliseconds.
@@ -73,7 +74,7 @@ def ranked(title, sql, x, y, w=12, h=9, unit=None, desc=None):
     """Horizontal ranked bars from a (k, v) query."""
     p = panel("barchart", title, sql, x, y, w, h, unit=unit, desc=desc, orientation="horizontal", xField="k", showValue="always",
               barWidth=0.72, groupWidth=0.9, legend={"showLegend": False}, tooltip={"mode": "single"}, xTickLabelMaxLength=34)
-    p["fieldConfig"]["defaults"].update({"color": {"mode": "fixed", "fixedColor": "#257de0"}, "min": 0})
+    p["fieldConfig"]["defaults"].update({"color": {"mode": "fixed", "fixedColor": "#338ced"}, "min": 0})
     p["fieldConfig"]["defaults"]["custom"] = {"fillOpacity": 90, "lineWidth": 0, "axisGridShow": False}
     p["fieldConfig"]["overrides"].append({"matcher": {"id": "byName", "options": "v"}, "properties": [{"id": "displayName", "value": title.split(" by ")[0]}]})
     return p
