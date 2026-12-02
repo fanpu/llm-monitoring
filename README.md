@@ -32,21 +32,23 @@ python3 install.py
 `install.py` does three things.
 
 1. It links the `claude-time` command into `~/.local/bin`.
-2. It starts a launchd service that rebuilds the data every 10 minutes and serves the built-in page on `http://127.0.0.1:8378`.
+2. It starts a launchd service that rebuilds the data every 10 minutes.
 3. If Grafana is installed, it starts a Grafana server on `http://127.0.0.1:8379` with the SQLite plugin and the dashboards loaded.
+
+`python3 install.py --page` also serves the built-in page on `http://127.0.0.1:8378`. Without it, `claude-time` still builds and opens the page on demand.
 
 `python3 install.py --uninstall` stops and removes the services. Your data and Grafana itself are left in place.
 
-Both servers listen on localhost only and have no sign-in. They show prompts and command lines from your sessions, so do not put them on the public internet.
+The servers listen on localhost only and have no sign-in. They show prompts and command lines from your sessions, so do not put them on the public internet.
 
 ### Tailscale
 
 To reach the pages from your other devices, forward the ports over your tailnet.
 
 ```
-tailscale serve --bg --https=8443 http://127.0.0.1:8378     # built-in page
 tailscale serve --bg --https=8444 http://127.0.0.1:8379     # Grafana
-tailscale serve --https=8443 off                            # stop forwarding
+tailscale serve --bg --https=8443 http://127.0.0.1:8378     # built-in page, if installed with --page
+tailscale serve --https=8444 off                            # stop forwarding
 ```
 
 Use `tailscale serve`, which is limited to your tailnet. Never use `tailscale funnel`, which is public.

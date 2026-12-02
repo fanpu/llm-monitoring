@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Install claude-time on this Mac: the `claude-time` command, the background service that keeps the data
-fresh and serves the built-in page, and (if Grafana is installed) a Grafana server with the dashboards.
+"""Install claude-time on this Mac: the `claude-time` command, a background service that keeps the data
+fresh, and (if Grafana is installed) a Grafana server with the dashboards.
 
     python3 install.py              install or update
+    python3 install.py --page       also serve the built-in web page on localhost
     python3 install.py --uninstall  stop and remove the services (data and Grafana itself are left alone)
 
 Nothing here is exposed beyond localhost. To reach it from other devices, see "Tailscale" in the README.
@@ -103,7 +104,7 @@ def write(path, text):
         fh.write(text)
 
 
-def install():
+def install(page=False):
     os.makedirs(STATE, exist_ok=True)
     os.makedirs(AGENTS, exist_ok=True)
     # the command
@@ -115,10 +116,10 @@ def install():
     os.symlink(os.path.join(REPO, "claude_time.py"), link)
     print(f"command   {link}")
 
-    # the background service: rebuilds the data and serves the built-in page
-    start(SERVER, [sys.executable, os.path.join(REPO, "claude_time.py"), "--serve", "--port", str(PAGE_PORT)],
-          os.path.join(STATE, "serve.log"))
-    print(f"page      http://127.0.0.1:{PAGE_PORT}")
+    # the background service: rebuilds the database every 10 minutes, and serves the built-in page if asked
+    mode = ["--serve", "--port", str(PAGE_PORT)] if page else ["--watch"]
+    start(SERVER, [sys.executable, os.path.join(REPO, "claude_time.py"), *mode], os.path.join(STATE, "serve.log"))
+    print(f"page      http://127.0.0.1:{PAGE_PORT}" if page else "refresh   database rebuilt every 10 minutes")
 
     # Grafana, if present
     grafana = shutil.which("grafana") or next((p for p in ("/opt/homebrew/bin/grafana", "/usr/local/bin/grafana") if os.path.exists(p)), None)
@@ -153,6 +154,7 @@ def install():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--uninstall", action="store_true")
+    ap.add_argument("--page", action="store_true", help="also serve the built-in web page on localhost")
     a = ap.parse_args()
     if sys.platform != "darwin":
         sys.exit("install.py sets up launchd services and only supports macOS. `python3 claude_time.py` works anywhere.")
@@ -164,7 +166,7 @@ def main():
             os.remove(link)
         print(f"Removed the services and the command. Data is still in {STATE}.")
     else:
-        install()
+        install(a.page)
 
 
 if __name__ == "__main__":

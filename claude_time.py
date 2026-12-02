@@ -662,6 +662,19 @@ def serve(port):
     srv.serve_forever()
 
 
+def watch(interval=600):
+    """Rebuild the database on a timer, with no web server. Grafana reads the database directly and cannot
+    ask for a rebuild, so this keeps it at most 10 minutes old. A rebuild is about 10 s of CPU, which is
+    under 2% of one core. Each rebuild also saves the Mac's sleep log, which macOS keeps for about a week."""
+    print(f"claude-time rebuilding every {interval} s", file=sys.stderr, flush=True)
+    while True:
+        try:
+            build(verbose=False)
+        except Exception as e:  # keep the previous database and try again next time
+            print(f"rebuild failed: {e!r}", file=sys.stderr, flush=True)
+        time.sleep(interval)
+
+
 def fmt(s):
     if s >= 3600:
         return f"{s / 3600:.1f}h"
@@ -732,7 +745,11 @@ def main():
     ap.add_argument("--no-open", action="store_true", help="write the dashboard without opening it")
     ap.add_argument("--serve", action="store_true", help="run as a local web server that rebuilds on page load")
     ap.add_argument("--port", type=int, default=8378, help="port for --serve (default 8378)")
+    ap.add_argument("--watch", action="store_true", help="rebuild the database every 10 minutes, with no web server (for Grafana)")
     a = ap.parse_args()
+    if a.watch:
+        watch()
+        return
     if a.serve:
         serve(a.port)
         return
