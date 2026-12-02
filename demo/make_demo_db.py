@@ -12,32 +12,39 @@ import llm_monitoring as ct
 
 rnd = random.Random(7)
 NOW = time.time()
+# One pretraining codebase focused on optimizer research, with a git worktree per experiment.
 PROJECTS = {
-    "~/research/pretrain-2b": ["Sweep warmup and peak learning rate on the 2B run", "Why did the loss spike at step 180k?",
-                               "Resume from the step-240k checkpoint with the new schedule", "Compare optimizer variants at matched compute"],
-    "~/research/eval-harness": ["Rerun the long-context suite on the new checkpoint", "Add a held-out reasoning benchmark to the harness",
-                                "Find out why two eval seeds disagree by three points"],
-    "~/research/data-mixture": ["Ablate the code, web and synthetic shares of the mixture", "Dedupe the new crawl against the existing shards",
-                                "Measure how much the filtered subset changes downstream evals"],
-    "~/research/interp-circuits": ["Find the features behind in-context copying in layer 12", "Train sparse autoencoders on the residual stream",
-                                   "Check whether the ablation result holds across checkpoints"],
-    "~/research/rl-finetune": ["Tune the reward model on the new preference data", "Diagnose the collapse in the third fine-tuning round"],
-    "~/research/infra": ["Profile dataloader throughput on the 8-node cluster", "Make checkpoint uploads resumable"],
+    "~/pretrain": ["Add per-layer gradient-norm logging", "Log the update-to-weight ratio per parameter group",
+                   "Make the optimizer config a single dataclass"],
+    "~/pretrain-wt/muon-vs-adamw": ["Compare Muon and AdamW at matched compute on the 2B proxy",
+                                    "Muon diverges with weight decay on the embeddings, find out why",
+                                    "Does the Muon gain hold at 8B or shrink with scale?"],
+    "~/pretrain-wt/lr-warmup-sweep": ["Sweep peak LR and warmup for both optimizers", "Rank the sweep runs by loss at matched tokens",
+                                      "Extend the sweep around the best three settings"],
+    "~/pretrain-wt/soap-precond": ["Port SOAP and measure the per-step overhead", "Cut the preconditioner update frequency without losing the gain",
+                                   "Why does SOAP use 30% more memory than projected?"],
+    "~/pretrain-wt/schedule-free": ["Try schedule-free AdamW against cosine decay", "Why does the schedule-free run lag after step 100k?"],
+    "~/pretrain-wt/wd-per-group": ["Sweep weight decay per parameter group", "Should norms and biases be excluded from decay at this scale?"],
+    "~/pretrain-wt/loss-spike-0412": ["Why did loss spike at step 180k on run 0412?", "Bisect the spike: LR, epsilon or a bad shard?",
+                                      "Rerun steps 170k to 190k with gradient clipping at 0.5"],
 }
-WEIGHT = {"~/research/pretrain-2b": 6, "~/research/eval-harness": 4, "~/research/data-mixture": 3, "~/research/interp-circuits": 3,
-          "~/research/rl-finetune": 2, "~/research/infra": 1}
+WEIGHT = {"~/pretrain": 2, "~/pretrain-wt/muon-vs-adamw": 6, "~/pretrain-wt/lr-warmup-sweep": 4, "~/pretrain-wt/soap-precond": 4,
+          "~/pretrain-wt/schedule-free": 2, "~/pretrain-wt/wd-per-group": 2, "~/pretrain-wt/loss-spike-0412": 3}
 TOOLS = [("Bash", 30, (2, 90)), ("Read", 28, (0.2, 1.5)), ("Edit", 16, (0.3, 2)), ("Grep", 10, (0.2, 2)), ("Write", 6, (0.3, 2)),
          ("WebFetch", 3, (2, 12)), ("WebSearch", 2, (4, 15)), ("mcp__github__create_pull_request", 1, (1, 4))]
-INPUTS = {"Bash": ["python train.py --config configs/2b_base.yaml --resume ckpt/step_240000", "sbatch scripts/eval_suite.sh ckpt/step_180000",
-                   "python scripts/plot_loss.py runs/sweep_lr_*", "pytest tests/test_dataloader.py -x -q", "squeue -u $USER",
-                   "python scripts/dedupe_shards.py --in data/crawl_v4 --against data/shards", "tail -n 50 logs/run_0412/train.log",
-                   "python sae/train.py --layer 12 --dict-size 65536"],
-          "Read": ["configs/2b_base.yaml", "train.py", "evals/long_context/README.md", "logs/run_0412/metrics.jsonl", "sae/model.py"],
-          "Edit": ["train.py", "configs/sweep_lr.yaml", "evals/harness/runner.py", "data/mixture.py"],
-          "Grep": ["warmup_steps", "grad_clip", "def collate", "nan"],
-          "Write": ["scripts/ablate_mixture.py", "notes/loss_spike_180k.md", "configs/resume_240k.yaml"],
-          "WebFetch": ["https://example.com/papers/optimizer-comparison"], "WebSearch": ["sparse autoencoder dead feature resampling"],
-          "mcp__github__create_pull_request": ["Add held-out reasoning benchmark"]}
+INPUTS = {"Bash": ["python train.py --config configs/2b_proxy.yaml --optim muon --resume ckpt/step_060000",
+                   "sbatch scripts/launch_sweep.sh configs/sweep_muon_lr.yaml", "python scripts/plot_loss.py runs/muon_* runs/adamw_* --x tokens",
+                   "pytest tests/test_muon.py -x -q", "squeue -u $USER", "python scripts/update_ratio.py runs/muon_lr3e-3 --step 60000",
+                   "tail -n 50 logs/run_0412/train.log", "python scripts/eval_checkpoint.py ckpt/step_180000 --suite heldout_ppl",
+                   "python scripts/replay_steps.py --run 0412 --from 170000 --to 190000 --grad-clip 0.5",
+                   "python scripts/profile_step.py --optim soap --precond-every 10"],
+          "Read": ["optim/muon.py", "optim/soap.py", "optim/schedule_free.py", "train.py", "model/param_groups.py",
+                   "configs/2b_proxy.yaml", "logs/run_0412/metrics.jsonl"],
+          "Edit": ["optim/muon.py", "optim/soap.py", "configs/sweep_muon_lr.yaml", "model/param_groups.py", "train.py"],
+          "Grep": ["weight_decay", "warmup_steps", "grad_clip", "beta2", "eps=", "nesterov", "precond_every"],
+          "Write": ["scripts/update_ratio.py", "notes/loss_spike_180k.md", "configs/sweep_wd_groups.yaml", "scripts/replay_steps.py"],
+          "WebFetch": ["https://example.com/papers/muon-optimizer"], "WebSearch": ["SOAP optimizer preconditioner update frequency"],
+          "mcp__github__create_pull_request": ["Log update-to-weight ratio per parameter group"]}
 db = {"segments": [], "responses": [], "response_tools": [], "tool_calls": []}
 sessions = []
 
