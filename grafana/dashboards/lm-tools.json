@@ -1,8 +1,8 @@
 {
- "uid": "ct-tools",
+ "uid": "lm-tools",
  "title": "Tools",
  "tags": [
-  "claude-time"
+  "llm-monitoring"
  ],
  "timezone": "browser",
  "schemaVersion": 39,
@@ -15,9 +15,9 @@
  "links": [
   {
    "type": "dashboards",
-   "title": "claude-time",
+   "title": "llm-monitoring",
    "tags": [
-    "claude-time"
+    "llm-monitoring"
    ],
    "asDropdown": false,
    "includeVars": true,
@@ -32,7 +32,7 @@
     "type": "query",
     "datasource": {
      "type": "frser-sqlite-datasource",
-     "uid": "claude-time"
+     "uid": "llm-monitoring"
     },
     "multi": true,
     "includeAll": true,
@@ -77,13 +77,13 @@
    "title": "Tool calls",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -128,13 +128,13 @@
    "title": "Time in tool calls",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -180,13 +180,13 @@
    "title": "Spend on tool-calling responses",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool != 'Reply with no tool call'",
@@ -231,13 +231,13 @@
    "title": "Spend on replies with no tool call",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Reply with no tool call'",
@@ -282,13 +282,13 @@
    "title": "Tools",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "WITH c AS (SELECT tool, count(*) AS calls, sum(secs) AS secs, max(secs) AS longest FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), r AS (SELECT tool, sum(usd) AS usd, sum(responses) AS responses FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) SELECT r.tool, coalesce(c.calls, 0) AS calls, coalesce(c.secs, 0) / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest, r.usd AS spend_of_responses_that_called_it, r.usd / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') AS share_of_spend FROM r LEFT JOIN c USING (tool) ORDER BY r.usd DESC",
@@ -427,13 +427,13 @@
    "title": "Tool calls by day",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, tool AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",

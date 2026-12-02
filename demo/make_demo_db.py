@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Write a SQLite database of synthetic sessions, in the same schema claude_time.py produces.
+"""Write a SQLite database of synthetic sessions, in the same schema llm_monitoring.py produces.
 
 The screenshots in the README are taken from this data, so they show no real prompts, paths or usage.
 
-    python3 demo/make_demo_db.py /tmp/claude_time_demo.db
+    python3 demo/make_demo_db.py /tmp/llm_monitoring_demo.db
 """
 import os, random, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-import claude_time as ct
+import llm_monitoring as ct
 
 rnd = random.Random(7)
 NOW = time.time()
@@ -108,6 +108,6 @@ for n in range(400):
     sessions.append({"id": sid, "project": project, "title": rnd.choice(PROJECTS[project]), "start": start, "end": t,
                      "humans": rnd.randint(2, 9), "subagents": subs})
 
-ct.DB = sys.argv[1] if len(sys.argv) > 1 else "claude_time_demo.db"
+ct.DB = sys.argv[1] if len(sys.argv) > 1 else "llm_monitoring_demo.db"
 ct.write_db(db, sessions)
 print(f"{ct.DB}: {len(sessions)} sessions, {len(db['responses'])} responses, ${sum(r[11] for r in db['responses']):,.0f} at list prices")

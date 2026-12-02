@@ -1,8 +1,8 @@
 {
- "uid": "ct-time",
+ "uid": "lm-time",
  "title": "Time",
  "tags": [
-  "claude-time"
+  "llm-monitoring"
  ],
  "timezone": "browser",
  "schemaVersion": 39,
@@ -15,9 +15,9 @@
  "links": [
   {
    "type": "dashboards",
-   "title": "claude-time",
+   "title": "llm-monitoring",
    "tags": [
-    "claude-time"
+    "llm-monitoring"
    ],
    "asDropdown": false,
    "includeVars": true,
@@ -32,7 +32,7 @@
     "type": "query",
     "datasource": {
      "type": "frser-sqlite-datasource",
-     "uid": "claude-time"
+     "uid": "llm-monitoring"
     },
     "multi": true,
     "includeAll": true,
@@ -138,13 +138,13 @@
    "title": "Counted time",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
@@ -191,13 +191,13 @@
    "title": "Working time",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
@@ -243,13 +243,13 @@
    "title": "Model generating",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Model generating'",
@@ -295,13 +295,13 @@
    "title": "Running commands",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Running commands'",
@@ -347,13 +347,13 @@
    "title": "Waiting for you",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
@@ -399,13 +399,13 @@
    "title": "Spend per working hour",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
@@ -450,13 +450,13 @@
    "title": "Time by day",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1",
@@ -621,13 +621,13 @@
    "title": "Where the time went",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
@@ -715,13 +715,13 @@
    "title": "Slowest tool calls",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
@@ -816,7 +816,7 @@
         "value": [
          {
           "title": "Open session",
-          "url": "/d/ct-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+          "url": "/d/lm-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
          }
         ]
        }

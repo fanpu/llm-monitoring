@@ -1,12 +1,12 @@
 # llm-monitoring
 
-`claude-time` shows where the time, tokens and money go in your Claude Code sessions.
+`llm-monitoring` shows where the time, tokens and money go in your Claude Code sessions.
 
 It reads the transcripts Claude Code already writes to `~/.claude/projects`. It needs no hooks, changes nothing about how sessions run, and covers past sessions as well as new ones. Everything stays on your machine.
 
 You get two views of the same data.
 
-- A terminal summary (`claude-time`).
+- A terminal summary (`llm-monitoring`).
 - Grafana dashboards backed by a SQLite database (Overview, Spend, Time, Tools, Sessions, and a per-session drill-down), with a time-range picker and panels you can edit.
 
 ![Overview dashboard: spend, working time and sessions, with spend by day, project and agent](docs/overview.png)
@@ -20,9 +20,9 @@ You get two views of the same data.
 The parser needs Python 3.10 or later and has no dependencies.
 
 ```
-python3 claude_time.py                   # summary of the last 7 days
-python3 claude_time.py --days 30 --project my-repo
-python3 claude_time.py --days 0          # all time
+python3 llm_monitoring.py                   # summary of the last 7 days
+python3 llm_monitoring.py --days 30 --project my-repo
+python3 llm_monitoring.py --days 0          # all time
 ```
 
 The first run reads every transcript and can take 10 to 20 seconds. Later runs re-read only sessions that changed.
@@ -38,11 +38,11 @@ Grafana is optional. Without it you still get the command and the database.
 
 `install.py` does three things.
 
-1. It links the `claude-time` command into `~/.local/bin`.
+1. It links the `llm-monitoring` command into `~/.local/bin`.
 2. It starts a background service that rebuilds the data every 10 minutes.
 3. If Grafana is installed, it starts a Grafana server on `http://127.0.0.1:8379` with the SQLite plugin and the dashboards loaded.
 
-The services are launchd agents on macOS and systemd user units on Linux (`claude-time-refresh.service` and `claude-time-grafana.service`). On Linux they stop when you log out unless you run `loginctl enable-linger $USER` once. The Grafana server is a separate instance from any system-wide Grafana, with its own port and data directory. The Linux path has had less testing than macOS.
+The services are launchd agents on macOS and systemd user units on Linux (`llm-monitoring-refresh.service` and `llm-monitoring-grafana.service`). On Linux they stop when you log out unless you run `loginctl enable-linger $USER` once. The Grafana server is a separate instance from any system-wide Grafana, with its own port and data directory. The Linux path has had less testing than macOS.
 
 `python3 install.py --uninstall` stops and removes the services. Your data and Grafana itself are left in place.
 
@@ -79,9 +79,9 @@ Subagent transcripts are classified the same way and reported separately, as sum
 
 ## How spend is estimated
 
-Each API response in a transcript records its token counts. `claude-time` multiplies them by Anthropic's API list prices, with uncached input, 5-minute cache writes, 1-hour cache writes, cache reads and output each at their own rate. It also applies fast mode, US-only inference, Claude Haiku 5.5 long-prompt rates and web search fees where the transcript records them.
+Each API response in a transcript records its token counts. `llm-monitoring` multiplies them by Anthropic's API list prices, with uncached input, 5-minute cache writes, 1-hour cache writes, cache reads and output each at their own rate. It also applies fast mode, US-only inference, Claude Haiku 5.5 long-prompt rates and web search fees where the transcript records them.
 
-The prices are in the `PRICES` table in `claude_time.py`, read from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-02. Update the table when prices change.
+The prices are in the `PRICES` table in `llm_monitoring.py`, read from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-02. Update the table when prices change.
 
 This is an estimate of what the usage would cost on the API. On a subscription plan it is not what you were charged.
 
@@ -89,7 +89,7 @@ Spend is broken down by model, token type, project, agent (main session or subag
 
 ## Grafana
 
-Each build writes `~/.claude/cache/claude-time/claude_time.db` with five tables.
+Each build writes `~/.cache/llm-monitoring/llm_monitoring.db` with five tables.
 
 | Table | One row per |
 |---|---|
@@ -99,7 +99,7 @@ Each build writes `~/.claude/cache/claude-time/claude_time.db` with five tables.
 | `response_tools` | (response, tool it called) pair |
 | `tool_calls` | completed tool call |
 
-The schema is in `claude_time.py` under `SCHEMA`. Grafana reads the file through the `frser-sqlite-datasource` plugin.
+The schema is in `llm_monitoring.py` under `SCHEMA`. Grafana reads the file through the `frser-sqlite-datasource` plugin.
 
 - `grafana/build_dashboards.py` generates the dashboards as JSON in `grafana/dashboards`. Edit it and re-run it, and Grafana picks up the change within 30 seconds. It needs the database to exist, because it reads column names from it.
 - `grafana/check_queries.py` runs every panel's query through Grafana and reports errors or empty results.
@@ -120,8 +120,8 @@ Grafana's "Last 7 days" is a rolling 168 hours. The terminal summary counts 7 ca
 
 | Path | What |
 |---|---|
-| `claude_time.py` | parser, classifier, pricing, terminal summary, database export |
+| `llm_monitoring.py` | parser, classifier, pricing, terminal summary, database export |
 | `install.py` | service installer for macOS and Linux |
 | `grafana/` | dashboard generator, query checker, generated dashboards |
 | `demo/make_demo_db.py` | writes the demo database used for the screenshots |
-| `~/.claude/cache/claude-time/` | parse cache, SQLite database, Grafana state (not in the repo) |
+| `~/.cache/llm-monitoring/` | parse cache, SQLite database, Grafana state (not in the repo) |

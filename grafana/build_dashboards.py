@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generate the Grafana dashboards for claude-time as JSON files in grafana/dashboards.
+"""Generate the Grafana dashboards for llm-monitoring as JSON files in grafana/dashboards.
 
 Edit this file and re-run it to change the dashboards. Grafana reloads the JSON within 30 seconds.
-All panels query the SQLite database that claude_time.py writes (see SCHEMA there).
+All panels query the SQLite database that llm_monitoring.py writes (see SCHEMA there).
 """
 import json, os
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-DS = {"type": "frser-sqlite-datasource", "uid": "claude-time"}
+DS = {"type": "frser-sqlite-datasource", "uid": "llm-monitoring"}
 # Fixed colours for the time categories, chosen for Grafana's dark theme.
 CATS = [("Model generating", "#338ced"), ("Writing code", "#e76624"), ("Running commands", "#00a888"),
         ("Reading and other tools", "#d28e05"), ("Waiting on subagents and background work", "#e24d8b"),
@@ -92,7 +92,7 @@ def columns(sql):
     import sqlite3
     for k, v in {"$__from": "0", "$__to": "0", "${project:sqlstring}": "''", "${agents}": "%", "${category:sqlstring}": "''", "${session}": ""}.items():
         sql = sql.replace(k, v)
-    con = sqlite3.connect(os.path.expanduser("~/.claude/cache/claude-time/claude_time.db"))
+    con = sqlite3.connect(os.path.expanduser("~/.cache/llm-monitoring/llm_monitoring.db"))
     return [d[0] for d in con.execute(f"SELECT * FROM ({sql}) LIMIT 0").description]
 
 
@@ -143,20 +143,21 @@ def variables(category=False, session=False):
     return v
 
 
-NAV = {"type": "dashboards", "title": "claude-time", "tags": ["claude-time"], "asDropdown": False, "includeVars": True, "keepTime": True}
+NAV = {"type": "dashboards", "title": "llm-monitoring", "tags": ["llm-monitoring"], "asDropdown": False, "includeVars": True, "keepTime": True}
 
 
 def dashboard(uid, title, panels, **var_flags):
-    d = {"uid": uid, "title": title, "tags": ["claude-time"], "timezone": "browser", "schemaVersion": 39, "editable": True,
+    d = {"uid": uid, "title": title, "tags": ["llm-monitoring"], "timezone": "browser", "schemaVersion": 39, "editable": True,
          "time": {"from": "now-7d", "to": "now"}, "refresh": "5m", "links": [NAV],
          "templating": {"list": variables(**var_flags)}, "panels": panels}
+    os.makedirs(os.path.join(HERE, "dashboards"), exist_ok=True)
     with open(os.path.join(HERE, "dashboards", uid + ".json"), "w") as fh:
         json.dump(d, fh, indent=1)
 
 
 SPEND_DESC = ("Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. "
               "On a subscription plan this is not what you were charged.")
-SESSION_LINK = ("Open session", "/d/ct-session/session?var-session=${__data.fields.session_id}"
+SESSION_LINK = ("Open session", "/d/lm-session/session?var-session=${__data.fields.session_id}"
                                 "&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}")
 SESSIONS_SQL = f"""
   WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE {F} GROUP BY 1),
@@ -175,7 +176,7 @@ def sessions_table(title, y, limit, h=10):
 
 
 # ------------------------------------------------------------------ Overview
-dashboard("ct-overview", "Overview", [
+dashboard("lm-overview", "Overview", [
     stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
     stat("Working time", f"SELECT sum(secs) FROM segments WHERE {F} AND category IN {WORK}", 4, 0, "hours",
          desc="Time the model was generating or a tool was running. Excludes waiting and sleep."),
@@ -198,7 +199,7 @@ TYPES = [("Cache reads", "usd_cache_read"), ("Cache writes, 5 min", "usd_cache_w
          ("Web searches", "usd_web_search")]
 type_day = " UNION ALL ".join(f"SELECT {DAY} AS time, '{n}' AS k, sum({c}) AS v FROM responses WHERE {F} GROUP BY 1" for n, c in TYPES)
 type_tot = " UNION ALL ".join(f"SELECT '{n}' AS k, sum({c}) AS v FROM responses WHERE {F}" for n, c in TYPES)
-dashboard("ct-spend", "Spend", [
+dashboard("lm-spend", "Spend", [
     stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
     stat("Per API response", f"SELECT sum(usd) / count(*) FROM responses WHERE {F}", 4, 0, "currencyUSD", decimals=3),
     stat("API responses", f"SELECT count(*) FROM responses WHERE {F}", 8, 0, "short"),
@@ -225,7 +226,7 @@ dashboard("ct-spend", "Spend", [
 
 # ------------------------------------------------------------------ Time
 FC = F + " AND category IN (${category:sqlstring})"
-dashboard("ct-time", "Time", [
+dashboard("lm-time", "Time", [
     stat("Counted time", f"SELECT sum(secs) FROM segments WHERE {FC}", 0, 0, "hours", desc="Time in the categories selected above."),
     stat("Working time", f"SELECT sum(secs) FROM segments WHERE {F} AND category IN {WORK}", 4, 0, "hours"),
     stat("Model generating", f"SELECT sum(secs) FROM segments WHERE {F} AND category = 'Model generating'", 8, 0, "hours"),
@@ -246,7 +247,7 @@ dashboard("ct-time", "Time", [
 ], category=True)
 
 # ------------------------------------------------------------------ Tools
-dashboard("ct-tools", "Tools", [
+dashboard("lm-tools", "Tools", [
     stat("Tool calls", f"SELECT count(*) FROM tool_calls WHERE {F}", 0, 0, "short", w=6),
     stat("Time in tool calls", f"SELECT sum(secs) FROM tool_calls WHERE {F}", 6, 0, "hours", w=6),
     stat("Spend on tool-calling responses", f"SELECT sum(usd) FROM response_tools WHERE {F} AND tool != 'Reply with no tool call'", 12, 0, "currencyUSD", w=6),
@@ -263,7 +264,7 @@ dashboard("ct-tools", "Tools", [
 ])
 
 # ------------------------------------------------------------------ Sessions
-dashboard("ct-sessions", "Sessions", [sessions_table("Sessions in this time range, by spend", 0, 500, h=26)])
+dashboard("lm-sessions", "Sessions", [sessions_table("Sessions in this time range, by spend", 0, 500, h=26)])
 
 # ------------------------------------------------------------------ One session
 S = "session_id = '${session}'"
@@ -273,7 +274,7 @@ timeline = panel("state-timeline", "Timeline", f"SELECT ts AS time, category AS 
 timeline["fieldConfig"]["defaults"]["custom"] = {"fillOpacity": 90, "lineWidth": 0}
 timeline["fieldConfig"]["defaults"]["displayName"] = "Main"
 timeline["fieldConfig"]["defaults"]["mappings"] = [{"type": "value", "options": {n: {"color": c, "index": i} for i, (n, c) in enumerate(CATS)}}]
-dashboard("ct-session", "Session", [
+dashboard("lm-session", "Session", [
     stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {S}", 0, 0, "currencyUSD", desc=SPEND_DESC),
     stat("Working time, all agents", f"SELECT sum(secs) FROM segments WHERE {S} AND category IN {WORK}", 4, 0, "hours"),
     stat("Waiting for you", f"SELECT sum(secs) FROM segments WHERE {S} AND category = 'Waiting for you'", 8, 0, "hours"),

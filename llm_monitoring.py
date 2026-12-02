@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""claude-time: where the time goes in Claude Code sessions.
+"""llm-monitoring: where the time, tokens and money go in Claude Code sessions.
 
-Reads the transcripts Claude Code already writes under ~/.claude/projects,
-classifies every second of each session into a category, prints a summary, and
-writes a SQLite database for Grafana. Stdlib only. Nothing is estimated: every number comes from recorded
-timestamps, and time that cannot be attributed is reported as such.
+Reads the transcripts Claude Code already writes under ~/.claude/projects, classifies every second of each
+session into a category, prices each API response at list prices, prints a summary, and writes a SQLite
+database for Grafana. Stdlib only. Times come from recorded timestamps, and time that cannot be attributed
+is reported as such.
 """
 import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, sqlite3, subprocess, sys, time
 from collections import defaultdict
 
 HOME = os.path.expanduser("~")
 PROJECTS = os.path.join(HOME, ".claude", "projects")
-CACHE = os.path.join(HOME, ".claude", "cache", "claude-time")
-DB = os.path.join(CACHE, "claude_time.db")
+CACHE = os.path.join(HOME, ".cache", "llm-monitoring")
+DB = os.path.join(CACHE, "llm_monitoring.db")
 CACHE_VERSION = 6
 
 # Top-level categories, in display order.
@@ -578,7 +578,7 @@ def watch(interval=600):
     """Rebuild the database on a timer, with no web server. Grafana reads the database directly and cannot
     ask for a rebuild, so this keeps it at most 10 minutes old. A rebuild is about 10 s of CPU, which is
     under 2% of one core. Each rebuild also saves the Mac's sleep log, which macOS keeps for about a week."""
-    print(f"claude-time rebuilding every {interval} s", file=sys.stderr, flush=True)
+    print(f"llm-monitoring rebuilding every {interval} s", file=sys.stderr, flush=True)
     while True:
         try:
             build(verbose=False)

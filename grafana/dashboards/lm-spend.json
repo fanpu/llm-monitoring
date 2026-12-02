@@ -1,8 +1,8 @@
 {
- "uid": "ct-spend",
+ "uid": "lm-spend",
  "title": "Spend",
  "tags": [
-  "claude-time"
+  "llm-monitoring"
  ],
  "timezone": "browser",
  "schemaVersion": 39,
@@ -15,9 +15,9 @@
  "links": [
   {
    "type": "dashboards",
-   "title": "claude-time",
+   "title": "llm-monitoring",
    "tags": [
-    "claude-time"
+    "llm-monitoring"
    ],
    "asDropdown": false,
    "includeVars": true,
@@ -32,7 +32,7 @@
     "type": "query",
     "datasource": {
      "type": "frser-sqlite-datasource",
-     "uid": "claude-time"
+     "uid": "llm-monitoring"
     },
     "multi": true,
     "includeAll": true,
@@ -77,13 +77,13 @@
    "title": "Spend, API list price",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -129,13 +129,13 @@
    "title": "Per API response",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(usd) / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -181,13 +181,13 @@
    "title": "API responses",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -232,13 +232,13 @@
    "title": "Prompt cache share of spend",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(usd_cache_read + usd_cache_write_5m + usd_cache_write_1h) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -284,13 +284,13 @@
    "title": "Output share of spend",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(usd_output_visible + usd_output_thinking) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -336,13 +336,13 @@
    "title": "Prompt size per response",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
@@ -388,13 +388,13 @@
    "title": "Spend by day, by model",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
@@ -453,13 +453,13 @@
    "title": "Spend by day, by token type",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache reads' AS k, sum(usd_cache_read) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache writes, 5 min' AS k, sum(usd_cache_write_5m) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache writes, 1 hour' AS k, sum(usd_cache_write_1h) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Output, visible' AS k, sum(usd_output_visible) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Output, thinking' AS k, sum(usd_output_thinking) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Uncached input' AS k, sum(usd_input) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Web searches' AS k, sum(usd_web_search) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1",
@@ -518,13 +518,13 @@
    "title": "Spend by day, by agent",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
@@ -583,13 +583,13 @@
    "title": "Spend by day, by project",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
@@ -648,13 +648,13 @@
    "title": "Spend by token type",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT k, v FROM (SELECT 'Cache reads' AS k, sum(usd_cache_read) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Cache writes, 5 min' AS k, sum(usd_cache_write_5m) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Cache writes, 1 hour' AS k, sum(usd_cache_write_1h) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Output, visible' AS k, sum(usd_output_visible) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Output, thinking' AS k, sum(usd_output_thinking) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Uncached input' AS k, sum(usd_input) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Web searches' AS k, sum(usd_web_search) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') WHERE v > 0 ORDER BY 2 DESC",
@@ -723,13 +723,13 @@
    "title": "Spend by model",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT model AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 2 DESC",
@@ -798,13 +798,13 @@
    "title": "Spend by activity",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 2 DESC LIMIT 12",
@@ -874,13 +874,13 @@
    "title": "By model",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "SELECT model, count(*) AS responses, sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) AS prompt_per_response, sum(input_tokens) AS uncached_input, sum(cache_write_tokens) AS cache_writes, sum(cache_read_tokens) AS cache_reads, sum(output_tokens) AS output, sum(thinking_tokens) AS thinking, sum(usd) AS spend, sum(usd) / count(*) AS spend_per_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY spend DESC",

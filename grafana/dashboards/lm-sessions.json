@@ -1,8 +1,8 @@
 {
- "uid": "ct-sessions",
+ "uid": "lm-sessions",
  "title": "Sessions",
  "tags": [
-  "claude-time"
+  "llm-monitoring"
  ],
  "timezone": "browser",
  "schemaVersion": 39,
@@ -15,9 +15,9 @@
  "links": [
   {
    "type": "dashboards",
-   "title": "claude-time",
+   "title": "llm-monitoring",
    "tags": [
-    "claude-time"
+    "llm-monitoring"
    ],
    "asDropdown": false,
    "includeVars": true,
@@ -32,7 +32,7 @@
     "type": "query",
     "datasource": {
      "type": "frser-sqlite-datasource",
-     "uid": "claude-time"
+     "uid": "llm-monitoring"
     },
     "multi": true,
     "includeAll": true,
@@ -77,13 +77,13 @@
    "title": "Sessions in this time range, by spend",
    "datasource": {
     "type": "frser-sqlite-datasource",
-    "uid": "claude-time"
+    "uid": "llm-monitoring"
    },
    "targets": [
     {
      "datasource": {
       "type": "frser-sqlite-datasource",
-      "uid": "claude-time"
+      "uid": "llm-monitoring"
      },
      "refId": "A",
      "queryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.usd AS spend, coalesce(w.secs, 0) / 3600.0 AS working_time, r.out AS output_tokens, r.n AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN w USING (session_id) ORDER BY r.usd DESC LIMIT 500",
@@ -250,7 +250,7 @@
         "value": [
          {
           "title": "Open session",
-          "url": "/d/ct-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+          "url": "/d/lm-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
          }
         ]
        }

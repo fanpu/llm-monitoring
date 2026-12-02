@@ -4,7 +4,7 @@ import glob, json, os, sqlite3, sys, time, urllib.request
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 URL = "http://127.0.0.1:8379/api/ds/query"
-con = sqlite3.connect(os.path.expanduser("~/.claude/cache/claude-time/claude_time.db"))
+con = sqlite3.connect(os.path.expanduser("~/.cache/llm-monitoring/llm_monitoring.db"))
 projects = ",".join("'" + p.replace("'", "''") + "'" for (p,) in con.execute("SELECT DISTINCT project FROM sessions"))
 session = con.execute("SELECT session_id FROM responses GROUP BY 1 ORDER BY sum(usd) DESC LIMIT 1").fetchone()[0]
 cats = "'Model generating','Writing code','Running commands','Reading and other tools','Waiting on subagents and background work'"
