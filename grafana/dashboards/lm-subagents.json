@@ -1,0 +1,1069 @@
+{
+ "uid": "lm-subagents",
+ "title": "Subagents",
+ "tags": [
+  "llm-monitoring"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "Dashboards",
+   "tags": [
+    "llm-monitoring"
+   ],
+   "asDropdown": true,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 54,
+   "type": "stat",
+   "title": "Subagent runs",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 55,
+   "type": "stat",
+   "title": "Spend on subagents",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
+  },
+  {
+   "id": 56,
+   "type": "stat",
+   "title": "Share of all spend",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT (SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}))",
+     "rawQueryText": "SELECT (SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}))",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "percentunit",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 57,
+   "type": "stat",
+   "title": "Spend per run",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 58,
+   "type": "stat",
+   "title": "Working time per run",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(working_secs) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(working_secs) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "s",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 59,
+   "type": "stat",
+   "title": "Runs per session that used them",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT count(*) * 1.0 / count(DISTINCT session_id) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) * 1.0 / count(DISTINCT session_id) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 60,
+   "type": "timeseries",
+   "title": "Subagent spend by day",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 61,
+   "type": "timeseries",
+   "title": "Subagent runs by day",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "short",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 62,
+   "type": "barchart",
+   "title": "Runs by spend",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT substr(CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END ORDER BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END",
+     "rawQueryText": "SELECT substr(CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END ORDER BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Runs"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   }
+  },
+  {
+   "id": 63,
+   "type": "barchart",
+   "title": "Runs by working time",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT substr(CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "rawQueryText": "SELECT substr(CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Runs"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   }
+  },
+  {
+   "id": 64,
+   "type": "table",
+   "title": "Most expensive runs",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT r.ts AS started, r.description AS task, r.agent, r.project, r.usd AS spend, r.working_secs AS working, r.responses, r.tool_calls, r.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM subagent_runs r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND r.agent LIKE '${agents}' ORDER BY r.usd DESC LIMIT 50",
+     "rawQueryText": "SELECT r.ts AS started, r.description AS task, r.agent, r.project, r.usd AS spend, r.working_secs AS working, r.responses, r.tool_calls, r.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM subagent_runs r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND r.agent LIKE '${agents}' ORDER BY r.usd DESC LIMIT 50",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 12
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Working"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Started"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Agent"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 180
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Working"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Responses"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tool calls"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open session",
+          "url": "/d/lm-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "session_id"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "from_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "started": "Started",
+       "task": "Task",
+       "agent": "Agent",
+       "project": "Project",
+       "spend": "Spend",
+       "working": "Working",
+       "responses": "Responses",
+       "tool_calls": "Tool calls",
+       "session_id": "session_id",
+       "from_ms": "from_ms",
+       "to_ms": "to_ms"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 65,
+   "type": "table",
+   "title": "Sessions by subagent spend",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "WITH r AS (SELECT session_id, count(*) AS runs, sum(usd) AS usd FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), a AS (SELECT session_id, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.runs AS subagent_runs, r.usd AS subagent_spend, a.usd AS session_spend, r.usd / a.usd AS subagent_share, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) JOIN a USING (session_id) ORDER BY r.usd DESC LIMIT 50",
+     "rawQueryText": "WITH r AS (SELECT session_id, count(*) AS runs, sum(usd) AS usd FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), a AS (SELECT session_id, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.runs AS subagent_runs, r.usd AS subagent_spend, a.usd AS session_spend, r.usd / a.usd AS subagent_share, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) JOIN a USING (session_id) ORDER BY r.usd DESC LIMIT 50",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 24,
+    "h": 12
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Subagent spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Session spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Subagent share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Started"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 180
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Session"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open session",
+          "url": "/d/lm-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "session_id"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "from_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "started": "Started",
+       "session": "Session",
+       "project": "Project",
+       "subagent_runs": "Subagent runs",
+       "subagent_spend": "Subagent spend",
+       "session_spend": "Session spend",
+       "subagent_share": "Subagent share",
+       "session_id": "session_id",
+       "from_ms": "from_ms",
+       "to_ms": "to_ms"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

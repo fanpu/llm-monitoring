@@ -1,0 +1,753 @@
+{
+ "uid": "lm-budget",
+ "title": "Budget",
+ "tags": [
+  "llm-monitoring"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "Dashboards",
+   "tags": [
+    "llm-monitoring"
+   ],
+   "asDropdown": true,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 136,
+   "type": "stat",
+   "title": "This month so far",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}')",
+     "rawQueryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}')",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
+  },
+  {
+   "id": 137,
+   "type": "stat",
+   "title": "Per day this month",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "rawQueryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 138,
+   "type": "stat",
+   "title": "Month total at this daily rate",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0) * ((CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "rawQueryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0) * ((CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "This month's spend per day so far, multiplied by the number of days in the month. Arithmetic, not a forecast."
+  },
+  {
+   "id": 139,
+   "type": "stat",
+   "title": "Last month",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER) AND ts < CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER) AND ts < CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 140,
+   "type": "stat",
+   "title": "Last 7 days",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 141,
+   "type": "stat",
+   "title": "The 7 days before that",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 14 * 86400 AND ts < CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 14 * 86400 AND ts < CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 142,
+   "type": "timeseries",
+   "title": "Spend this month, running total",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) ORDER BY 1",
+     "rawQueryText": "SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "auto",
+      "spanNulls": true
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "32d",
+   "hideTimeOverride": true
+  },
+  {
+   "id": 143,
+   "type": "timeseries",
+   "title": "Spend by day this month",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "32d",
+   "hideTimeOverride": true
+  },
+  {
+   "id": 144,
+   "type": "timeseries",
+   "title": "Spend by week, last 12 weeks",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 84 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 84 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "91d",
+   "hideTimeOverride": true
+  },
+  {
+   "id": 145,
+   "type": "timeseries",
+   "title": "Spend by month, by project",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 366 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 366 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "370d",
+   "hideTimeOverride": true
+  },
+  {
+   "id": 146,
+   "type": "table",
+   "title": "By month",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions, sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share FROM responses WHERE project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1 DESC",
+     "rawQueryText": "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions, sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share FROM responses WHERE project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1 DESC",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 24,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend per session"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Output tokens"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Subagent share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "month": "Month",
+       "spend": "Spend",
+       "sessions": "Sessions",
+       "spend_per_session": "Spend per session",
+       "output_tokens": "Output tokens",
+       "subagent_share": "Subagent share"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

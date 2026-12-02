@@ -14,7 +14,7 @@ HOME = os.path.expanduser("~")
 PROJECTS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "projects")
 CACHE = os.path.join(HOME, ".cache", "llm-monitoring")
 DB = os.path.join(CACHE, "llm_monitoring.db")
-CACHE_VERSION = 6
+CACHE_VERSION = 7
 
 # Top-level categories, in display order.
 CATS = ["model", "code", "cmd", "tools", "agents", "user", "off"]
@@ -130,13 +130,14 @@ def parse_file(path):
 
     Events (lists, to keep the cache small):
       ["A", t, msg_id, block, tool_name, tool_id, dur_ms, summary, api_error]
-      ["U", t, kind, [tool_use_ids], prompted]   kind: result|human|task|peer|meta
-      ["C", t, dur_ms]                           compaction finished
-      ["K", t, model, in, out, cache_read, cache_write, thinking, cost_components, [tools called]]
-                                                 usage, once per API response
+      ["U", t, kind, [tool_use_ids], prompted, [ids of failed calls]]   kind: result|human|task|peer|meta
+      ["C", t, dur_ms, tokens_before]                  compaction finished
+      ["X", t, kind, detail]                           API error, interruption or permission denial
+      ["K", t, model, in, out, cache_read, cache_write, thinking, cost_components, [tools called], msg_id, effort]
+                                                       usage, once per API response
     """
     ev, meta = [], {"cwd": None, "title": None, "humans": 0}
-    usage, acts = {}, defaultdict(list)
+    usage, acts, effort = {}, defaultdict(list), {}
     with open(path, "r", errors="replace") as fh:
         for line in fh:
             if not ('"type":"assistant"' in line or '"type":"user"' in line or '"compactMetadata"' in line):
@@ -155,6 +156,10 @@ def parse_file(path):
                 m = d.get("message") or {}
                 mid = m.get("id") or d.get("uuid")
                 err = bool(d.get("isApiErrorMessage"))
+                if err:
+                    ev.append(["X", t, "API error", str(d.get("error") or "unknown")[:60]])
+                if d.get("effort") or d.get("perTurnEffort"):
+                    effort[mid] = d.get("effort") or d.get("perTurnEffort")
                 u = m.get("usage")
                 if isinstance(u, dict) and not err:
                     usage[mid] = [t, m.get("model") or "", u.get("input_tokens") or 0, u.get("output_tokens") or 0,
@@ -178,13 +183,15 @@ def parse_file(path):
             elif typ == "user":
                 m = d.get("message") or {}
                 content = m.get("content")
-                ids, text = [], ""
+                ids, failed, text = [], [], ""
                 if isinstance(content, str):
                     text = content
                 elif isinstance(content, list):
                     for b in content:
                         if b.get("type") == "tool_result":
                             ids.append(b.get("tool_use_id"))
+                            if b.get("is_error"):
+                                failed.append(b.get("tool_use_id"))
                         elif b.get("type") == "text" and not text:
                             text = b.get("text") or ""
                 origin = d.get("origin")
@@ -208,11 +215,15 @@ def parse_file(path):
                         meta["title"] = " ".join(text.split())[:100]
                 pd = d.get("permissionDecision")
                 prompted = isinstance(pd, dict) and str(pd.get("source", "")).startswith("user")
-                ev.append(["U", t, kind, ids, prompted])
+                ev.append(["U", t, kind, ids, prompted, failed])
+                if d.get("toolDenialKind"):
+                    ev.append(["X", t, "Permission denied", str(d["toolDenialKind"])[:60]])
+                if text.lstrip().startswith("[Request interrupted"):
+                    ev.append(["X", t, "Interrupted by you", ""])
             elif typ == "system" and isinstance(d.get("compactMetadata"), dict):
-                ev.append(["C", t, d["compactMetadata"].get("durationMs")])
+                ev.append(["C", t, d["compactMetadata"].get("durationMs"), d["compactMetadata"].get("preTokens")])
     for mid, u in usage.items():
-        ev.append(["K"] + u + [acts.get(mid, [])])
+        ev.append(["K"] + u + [acts.get(mid, []), mid, effort.get(mid)])
     ev.sort(key=lambda e: e[1])
     return {"events": ev, "meta": meta}
 
@@ -294,13 +305,13 @@ def subtract(a, b, ivs, starts):
 # ---------------------------------------------------------------- classification
 
 def classify(events, sub_spans=None):
-    """Turn an event list into segments [(t0, t1, cat, detail)] that partition the
-    track's time, plus the list of completed tool calls."""
-    segs, calls = [], []
+    """Turn an event list into segments [(t0, t1, cat, detail)] that partition the track's time, the list of
+    completed tool calls, and per API response {msg_id: [seconds before output started, seconds generating]}."""
+    segs, calls, timing = [], [], {}
     pending = {}          # tool_id -> (name, start, summary)
     idle = False          # turn finished, nothing running
     prev = None
-    evs = [e for e in events if e[0] != "K"]
+    evs = [e for e in events if e[0] in ("A", "U", "C")]
     n = len(evs)
 
     def next_wake(i):
@@ -344,11 +355,15 @@ def classify(events, sub_spans=None):
                         cat, dtl = "model", "Writing responses"
                     dur = (e[6] or 0) / 1000.0
                     new_msg = not (prev[0] == "A" and prev[2] == e[2])
+                    tm = timing.setdefault(e[2], [0.0, 0.0])
                     if new_msg and dur and gap > dur:
                         segs.append((a, b - dur, "model", "Waiting for the model to start"))
                         segs.append((b - dur, b, cat, dtl))
+                        tm[0] += gap - dur
+                        tm[1] += dur
                     else:
                         segs.append((a, b, cat, dtl))
+                        tm[1] += gap
             elif idle or e[0] == "U":
                 # nothing is running and the model has not been handed anything new
                 wake = next_wake(i)
@@ -380,7 +395,7 @@ def classify(events, sub_spans=None):
                 for tid in e[3]:
                     p = pending.pop(tid, None)
                     if p:
-                        calls.append((p[1], t - p[1], p[0], p[2], bool(e[4])))
+                        calls.append((p[1], t - p[1], p[0], p[2], bool(e[4]), tid in e[5]))
             elif e[2] == "human":
                 pending.clear()
             if e[2] != "meta":
@@ -391,7 +406,7 @@ def classify(events, sub_spans=None):
             idle = False
         prev = e
     segs.sort()
-    return segs, calls
+    return segs, calls, timing
 
 
 def project_name(cwd):
@@ -425,7 +440,7 @@ def build(verbose=True):
     sleep_starts = [s[0] for s in sleeps]
     mains = sorted(glob.glob(os.path.join(PROJECTS, "*", "*.jsonl")))
     sessions, rows, toolrows, tokrows, slow = [], [], [], [], []
-    db = {"segments": [], "responses": [], "response_tools": [], "tool_calls": []}
+    db = {"segments": [], "responses": [], "response_tools": [], "tool_calls": [], "events": [], "runs": {}}
     parsed = 0
     t_start = time.time()
     for n, mp in enumerate(mains):
@@ -438,9 +453,12 @@ def build(verbose=True):
             parsed += not hit
             if sd["events"]:
                 try:
-                    sd["agent"] = "Subagent: " + (json.load(open(sp[:-6] + ".meta.json")).get("agentType") or "unknown")
+                    meta = json.load(open(sp[:-6] + ".meta.json"))
                 except Exception:
-                    sd["agent"] = "Subagent: unknown"
+                    meta = {}
+                sd["agent"] = "Subagent: " + (meta.get("agentType") or "unknown")
+                sd["run"] = os.path.basename(sp)[:-6]
+                db["runs"][sd["run"]] = " ".join(str(meta.get("description") or "").split())[:200]
                 subs.append(sd)
         if verbose and not hit and n % 20 == 0:
             print(f"\r  reading transcripts {n + 1}/{len(mains)}", end="", file=sys.stderr)
@@ -461,8 +479,8 @@ def build(verbose=True):
         # (day, track, model, agent, activity) -> [responses, in, out, cread, cwrite, thinking, usd, unpriced, 7 cost components]
         kacc = defaultdict(lambda: [0.0] * 15)
         for track, data, sp in [(0, main, merged)] + [(1, s, None) for s in subs]:
-            segs, calls = classify(data["events"], sp)
-            agent = data.get("agent", "Main session")
+            segs, calls, timing = classify(data["events"], sp)
+            agent, run = data.get("agent", "Main session"), data.get("run", sid)
             for a, b, cat, dtl in segs:
                 if track == 1 and cat == "user" and dtl.startswith("Idle"):
                     cat, dtl = "agents", "Idle until the lead's next message"
@@ -470,11 +488,16 @@ def build(verbose=True):
                 for pieces, c2, d2 in ((free, cat, dtl), (cov, "off", "Mac asleep")):
                     for x, y in pieces:
                         for p, q in hour_split(x, y):
-                            db["segments"].append((p, q, q - p, sid, project, agent, CAT_LABEL[c2], d2))
+                            db["segments"].append((p, q, q - p, sid, project, agent, CAT_LABEL[c2], d2, run))
                         for day, p, q in day_split(x, y):
                             acc[(day, track, c2, d2)] += q - p
-            for st, dur, name, summ, prompted in calls:
-                db["tool_calls"].append((st, sid, project, agent, name, dur, summ, int(prompted)))
+            for e in data["events"]:
+                if e[0] == "X":
+                    db["events"].append((e[1], sid, project, agent, run, e[2], e[3], None, None))
+                elif e[0] == "C":
+                    db["events"].append((e[1], sid, project, agent, run, "Compaction", "", (e[2] or 0) / 1000.0, e[3]))
+            for st, dur, name, summ, prompted, failed in calls:
+                db["tool_calls"].append((st, sid, project, agent, name, dur, summ, int(prompted), run, int(failed)))
                 day = dt.datetime.fromtimestamp(st).strftime("%Y-%m-%d")
                 r = tacc[(day, track, name)]
                 r[0] += 1; r[1] += dur; r[2] = max(r[2], dur); r[3] += prompted
@@ -485,7 +508,7 @@ def build(verbose=True):
                     continue
                 c = e[8] or [None] * 7
                 db["responses"].append((e[1], sid, project, agent, e[2], ", ".join(e[9]), e[3], e[4], e[5], e[6], e[7],
-                                        sum(e[8]) if e[8] else None, *c))
+                                        sum(e[8]) if e[8] else None, *c, run, e[11], *timing.get(e[10], (None, None))))
                 day = dt.datetime.fromtimestamp(e[1]).strftime("%Y-%m-%d")
                 # a response that called several tools is shared equally between them
                 names = list(e[9]) or ["Reply with no tool call"]
@@ -535,22 +558,170 @@ SCHEMA = """
 CREATE TABLE sessions (session_id TEXT PRIMARY KEY, project TEXT, title TEXT, started REAL, ended REAL,
     your_messages INTEGER, subagents INTEGER);
 -- Every second of every session, as classified intervals cut at hour boundaries.
-CREATE TABLE segments (ts REAL, ts_end REAL, secs REAL, session_id TEXT, project TEXT, agent TEXT, category TEXT, detail TEXT);
+-- run_id is the session id for the main session and the subagent's own id for a subagent.
+CREATE TABLE segments (ts REAL, ts_end REAL, secs REAL, session_id TEXT, project TEXT, agent TEXT, category TEXT, detail TEXT, run_id TEXT);
 -- One row per API response. usd is the cost at Anthropic API list prices; the usd_* columns are its parts.
+-- effort is the effort level the response ran at. start_wait_secs is the time from sending the request to the
+-- first output, where the transcript lets it be measured, and generating_secs is the time producing output.
+-- gap_secs is the time since the previous response in the same run. cache_event is 'start' for a run's first
+-- response, 'miss' when the cached conversation had to be written again, and 'hit' otherwise. usd_cache_miss is
+-- what a miss cost beyond reading the same tokens from the cache.
 CREATE TABLE responses (ts REAL, session_id TEXT, project TEXT, agent TEXT, model TEXT, tools TEXT,
     input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, thinking_tokens INTEGER,
     usd REAL, usd_input REAL, usd_cache_write_5m REAL, usd_cache_write_1h REAL, usd_cache_read REAL,
-    usd_output_visible REAL, usd_output_thinking REAL, usd_web_search REAL);
+    usd_output_visible REAL, usd_output_thinking REAL, usd_web_search REAL, run_id TEXT,
+    effort TEXT, start_wait_secs REAL, generating_secs REAL,
+    gap_secs REAL, cache_event TEXT, rewritten_tokens INTEGER, usd_cache_miss REAL);
 -- One row per (response, tool it called). A response that called several tools is shared equally between them.
 CREATE TABLE response_tools (ts REAL, session_id TEXT, project TEXT, agent TEXT, model TEXT, tool TEXT, responses REAL, usd REAL);
--- One row per completed tool call.
-CREATE TABLE tool_calls (ts REAL, session_id TEXT, project TEXT, agent TEXT, tool TEXT, secs REAL, input TEXT, asked_user INTEGER);
+-- One row per completed tool call. error is 1 when the call returned an error.
+-- program is the command a Bash call ran, such as "git commit" or "pytest".
+CREATE TABLE tool_calls (ts REAL, session_id TEXT, project TEXT, agent TEXT, tool TEXT, secs REAL, input TEXT, asked_user INTEGER,
+    run_id TEXT, error INTEGER, program TEXT);
+-- Things that interrupt the work: kind is 'API error', 'Permission denied', 'Interrupted by you' or 'Compaction'.
+-- For a compaction, secs is how long it took and tokens is the context size before it.
+CREATE TABLE events (ts REAL, session_id TEXT, project TEXT, agent TEXT, run_id TEXT, kind TEXT, detail TEXT, secs REAL, tokens INTEGER);
+-- One row per subagent run.
+CREATE TABLE subagent_runs (run_id TEXT PRIMARY KEY, session_id TEXT, project TEXT, agent TEXT, description TEXT, ts REAL, ts_end REAL,
+    working_secs REAL, responses INTEGER, tool_calls INTEGER, output_tokens INTEGER, usd REAL);
+-- One row per turn of a main session: the stretch it ran on its own after one of your messages (secs, not counting
+-- time the Mac was asleep), the working time inside it, and how long it then waited for your next message (response_secs, NULL if you never replied).
+CREATE TABLE turns (ts REAL, session_id TEXT, project TEXT, secs REAL, working_secs REAL, response_secs REAL);
 CREATE INDEX segments_ts ON segments (ts);
 CREATE INDEX segments_session ON segments (session_id, ts);
 CREATE INDEX responses_ts ON responses (ts);
 CREATE INDEX response_tools_ts ON response_tools (ts);
 CREATE INDEX tool_calls_ts ON tool_calls (ts);
+CREATE INDEX subagent_runs_ts ON subagent_runs (ts);
+CREATE INDEX turns_ts ON turns (ts);
+CREATE INDEX events_ts ON events (ts);
 """
+WORK_LABELS = {CAT_LABEL[c] for c in ("model", "code", "cmd", "tools")}
+WRAPPERS = {"sudo", "time", "nohup", "env", "exec", "command", "timeout", "caffeinate", "xargs"}
+SUBCOMMANDS = {"git", "npm", "pnpm", "yarn", "npx", "uv", "pip", "pip3", "cargo", "docker", "kubectl", "gh", "brew", "go", "make",
+               "conda", "poetry", "tailscale", "launchctl", "systemctl", "modal", "aws", "gcloud", "bun", "deno"}
+
+
+def bash_program(cmd):
+    """Short name for what a shell command runs: "pytest", "git commit", "python train.py", "python -m pytest".
+    Looks at the first real command, skipping `cd dir`, variable assignments, `set`, `source` and wrappers such as sudo."""
+    for part in re.split(r"\s*(?:&&|\|\||;|\n)\s*", cmd):
+        words = part.split()
+        while words and (words[0] in WRAPPERS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])):
+            if "$(" in words[0] and ")" not in words[0]:     # VAR=$(cmd with spaces): the assignment is the whole part
+                words = []
+                break
+            words = words[1:]
+        if not words or words[0] in ("cd", "set", "source", ".", "export", "true", "do", "done", "then", "fi", "(", "{"):
+            continue
+        prog = os.path.basename(words[0].strip("(){}'\"")) or "(other)"
+        rest = words[1:4]
+        if prog in ("for", "while", "until", "if"):
+            return "(shell loop)" if prog != "if" else "(shell if)"
+        if re.fullmatch(r"python[0-9.]*", prog):
+            if rest[:1] == ["-m"] and len(rest) > 1:
+                return "python -m " + rest[1].split(".")[0]
+            if rest[:1] in (["-c"], ["-"]):
+                return "python (inline)"
+            script = next((w for w in rest if not w.startswith("-")), None)
+            return "python " + os.path.basename(script.strip("'\"")) if script else "python"
+        if prog in SUBCOMMANDS:
+            if rest[:1] in (["-C"], ["-c"], ["--context"], ["-n"]):     # an option that takes a value, before the subcommand
+                rest = words[3:6]
+            sub = next((w for w in rest if re.fullmatch(r"[a-z][a-z0-9:_-]*", w)), None)
+            return f"{prog} {sub}" if sub else prog
+        return prog[:40]
+    return "(other)"
+
+
+def derive(db):
+    """Fill in the columns and tables that are computed from the raw rows: cache events on responses,
+    the program of each Bash call, one row per subagent run, and one row per turn of a main session."""
+    # cache events, per run in time order
+    by_run = defaultdict(list)
+    for r in db["responses"]:
+        by_run[r[19]].append(r)
+    responses, read_price = [], {}
+    for run, rows in by_run.items():
+        rows.sort(key=lambda r: r[0])
+        prev = None
+        for r in rows:
+            model, inp, cread, cwrite = r[4], r[6], r[8], r[9]
+            gap = event = None
+            rewritten, miss = 0, 0.0
+            if prev is None:
+                event = "start"
+            else:
+                gap = r[0] - prev[0]
+                prev_prompt = prev[6] + prev[8] + prev[9]
+                # a miss: most of the previous prompt was written to the cache again and little of it was read
+                if prev_prompt and cwrite >= 0.5 * prev_prompt and cread < 0.5 * prev_prompt:
+                    event, rewritten = "miss", min(cwrite, prev_prompt)
+                    if r[11] is not None and cwrite:
+                        if model not in read_price:
+                            c = price(model, {"cache_read_input_tokens": 1_000_000})
+                            read_price[model] = c[3] / 1e6 if c else 0.0
+                        write_unit = (r[13] + r[14]) / cwrite
+                        miss = max(0.0, rewritten * (write_unit - read_price[model]))
+                else:
+                    event = "hit"
+            responses.append(r + (gap, event, rewritten, miss))
+            prev = r
+    tool_calls = [t + (bash_program(t[6]) if t[4] == "Bash" else None,) for t in db["tool_calls"]]
+
+    # subagent runs
+    runs = {}
+    for g in db["segments"]:
+        if g[5] == "Main session":
+            continue
+        x = runs.setdefault(g[8], {"sid": g[3], "project": g[4], "agent": g[5], "ts": g[0], "end": g[1], "work": 0.0, "n": 0, "calls": 0, "out": 0, "usd": 0.0})
+        x["ts"], x["end"] = min(x["ts"], g[0]), max(x["end"], g[1])
+        if g[6] in WORK_LABELS:
+            x["work"] += g[2]
+    for r in responses:
+        if r[19] in runs:
+            x = runs[r[19]]
+            x["n"] += 1; x["out"] += r[7]; x["usd"] += r[11] or 0.0
+    for t in tool_calls:
+        if t[8] in runs:
+            runs[t[8]]["calls"] += 1
+    subagent_runs = [(k, x["sid"], x["project"], x["agent"], db["runs"].get(k, ""), x["ts"], x["end"], x["work"], x["n"], x["calls"], x["out"], x["usd"])
+                     for k, x in runs.items()]
+
+    # turns of each main session
+    idle = (CAT_LABEL["user"], "Idle until your next message")
+    asleep = (CAT_LABEL["off"], "Mac asleep")
+    by_sess = defaultdict(list)
+    for g in db["segments"]:
+        if g[5] == "Main session":
+            by_sess[g[3]].append(g)
+    turns = []
+    for sid, segs in by_sess.items():
+        segs.sort(key=lambda g: g[0])
+        start = wait_at = None
+        work = wait = span = 0.0
+        for g in segs:
+            key = (g[6], g[7])
+            if key == idle:
+                if start is not None and wait_at is None:
+                    wait_at = g[0]
+                wait += g[2] if start is not None else 0.0
+            elif key == asleep:
+                continue
+            else:
+                if wait_at is not None:           # your message arrived: close the turn that was waiting
+                    turns.append((start, sid, g[4], span, work, wait))
+                    start = wait_at = None
+                    work = wait = span = 0.0
+                if start is None:
+                    start = g[0]
+                span += g[2]
+                if g[6] in WORK_LABELS:
+                    work += g[2]
+        if start is not None:
+            turns.append((start, sid, segs[-1][4], span, work, wait if wait_at is not None and wait > 0 else None))
+    return {"segments": db["segments"], "responses": responses, "response_tools": db["response_tools"], "tool_calls": tool_calls,
+            "subagent_runs": subagent_runs, "turns": turns, "events": db["events"]}
 
 
 def write_db(db, sessions):
@@ -562,7 +733,7 @@ def write_db(db, sessions):
     con.executescript(SCHEMA)
     con.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)",
                     [(s["id"], s["project"], s["title"], s["start"], s["end"], s["humans"], s["subagents"]) for s in sessions])
-    for table, rows in db.items():
+    for table, rows in derive(db).items():
         if rows:
             con.executemany(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", rows)
     con.commit()

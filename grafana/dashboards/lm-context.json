@@ -1,0 +1,807 @@
+{
+ "uid": "lm-context",
+ "title": "Context",
+ "tags": [
+  "llm-monitoring"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "Dashboards",
+   "tags": [
+    "llm-monitoring"
+   ],
+   "asDropdown": true,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 101,
+   "type": "stat",
+   "title": "Prompt size per response",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum((input_tokens + cache_read_tokens + cache_write_tokens)) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum((input_tokens + cache_read_tokens + cache_write_tokens)) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Input tokens sent with each API response, cached or not. The whole conversation so far is sent every time."
+  },
+  {
+   "id": 102,
+   "type": "stat",
+   "title": "Largest prompt",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT max((input_tokens + cache_read_tokens + cache_write_tokens)) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT max((input_tokens + cache_read_tokens + cache_write_tokens)) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 103,
+   "type": "stat",
+   "title": "Spend from prompts over 200k",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) >= 200000 THEN usd END) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) >= 200000 THEN usd END) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "percentunit",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 104,
+   "type": "stat",
+   "title": "Spend per response over 200k",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd) / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND (input_tokens + cache_read_tokens + cache_write_tokens) >= 200000",
+     "rawQueryText": "SELECT sum(usd) / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND (input_tokens + cache_read_tokens + cache_write_tokens) >= 200000",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD",
+     "decimals": 3
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 105,
+   "type": "stat",
+   "title": "Compactions",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Compaction'",
+     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Compaction'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 106,
+   "type": "stat",
+   "title": "Time spent compacting",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(secs) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Compaction'",
+     "rawQueryText": "SELECT sum(secs) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Compaction'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "s",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 107,
+   "type": "timeseries",
+   "title": "Spend by day, by prompt size",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, substr(CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END, 4) AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, substr(CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END, 4) AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 108,
+   "type": "table",
+   "title": "By prompt size",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT substr(CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END, 4) AS prompt_size, count(*) AS responses, sum(usd) AS spend, sum(usd) / count(*) AS spend_per_response, sum(usd) / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') AS share_of_spend, sum(usd_cache_read) / sum(usd) AS cache_read_share FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END ORDER BY CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END",
+     "rawQueryText": "SELECT substr(CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END, 4) AS prompt_size, count(*) AS responses, sum(usd) AS spend, sum(usd) / count(*) AS spend_per_response, sum(usd) / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') AS share_of_spend, sum(usd_cache_read) / sum(usd) AS cache_read_share FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END ORDER BY CASE WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 50000 THEN '1. under 50k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 100000 THEN '2. 50k to 100k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 200000 THEN '3. 100k to 200k' WHEN (input_tokens + cache_read_tokens + cache_write_tokens) < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Responses"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend per response"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share of spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cache read share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "prompt_size": "Prompt size",
+       "responses": "Responses",
+       "spend": "Spend",
+       "spend_per_response": "Spend per response",
+       "share_of_spend": "Share of spend",
+       "cache_read_share": "Cache read share"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 109,
+   "type": "timeseries",
+   "title": "Prompt size per response, daily average",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum((input_tokens + cache_read_tokens + cache_write_tokens)) * 1.0 / count(*) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum((input_tokens + cache_read_tokens + cache_write_tokens)) * 1.0 / count(*) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "auto",
+      "spanNulls": true
+     },
+     "unit": "short",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 110,
+   "type": "table",
+   "title": "Sessions by largest prompt",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "WITH r AS (SELECT session_id, max((input_tokens + cache_read_tokens + cache_write_tokens)) AS peak, sum((input_tokens + cache_read_tokens + cache_write_tokens)) * 1.0 / count(*) AS mean, count(*) AS n, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND agent = 'Main session' GROUP BY 1), c AS (SELECT session_id, count(*) AS n FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Compaction' GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.peak AS largest_prompt, r.mean AS average_prompt, r.n AS responses, r.usd AS main_session_spend, coalesce(c.n, 0) AS compactions, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN c USING (session_id) ORDER BY r.peak DESC LIMIT 50",
+     "rawQueryText": "WITH r AS (SELECT session_id, max((input_tokens + cache_read_tokens + cache_write_tokens)) AS peak, sum((input_tokens + cache_read_tokens + cache_write_tokens)) * 1.0 / count(*) AS mean, count(*) AS n, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND agent = 'Main session' GROUP BY 1), c AS (SELECT session_id, count(*) AS n FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Compaction' GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.peak AS largest_prompt, r.mean AS average_prompt, r.n AS responses, r.usd AS main_session_spend, coalesce(c.n, 0) AS compactions, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN c USING (session_id) ORDER BY r.peak DESC LIMIT 50",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 12
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Largest prompt"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Average prompt"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Main session spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Started"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 180
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Session"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open session",
+          "url": "/d/lm-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "session_id"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "from_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "started": "Started",
+       "session": "Session",
+       "project": "Project",
+       "largest_prompt": "Largest prompt",
+       "average_prompt": "Average prompt",
+       "responses": "Responses",
+       "main_session_spend": "Main session spend",
+       "compactions": "Compactions",
+       "session_id": "session_id",
+       "from_ms": "from_ms",
+       "to_ms": "to_ms"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

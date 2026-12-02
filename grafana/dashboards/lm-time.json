@@ -15,11 +15,11 @@
  "links": [
   {
    "type": "dashboards",
-   "title": "llm-monitoring",
+   "title": "Dashboards",
    "tags": [
     "llm-monitoring"
    ],
-   "asDropdown": false,
+   "asDropdown": true,
    "includeVars": true,
    "keepTime": true
   }

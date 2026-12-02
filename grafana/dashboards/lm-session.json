@@ -15,11 +15,11 @@
  "links": [
   {
    "type": "dashboards",
-   "title": "llm-monitoring",
+   "title": "Dashboards",
    "tags": [
     "llm-monitoring"
    ],
-   "asDropdown": false,
+   "asDropdown": true,
    "includeVars": true,
    "keepTime": true
   }
@@ -481,6 +481,66 @@
   },
   {
    "id": 49,
+   "type": "timeseries",
+   "title": "Prompt size per response, main session",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v FROM responses WHERE session_id = '${session}' AND agent = 'Main session' ORDER BY ts",
+     "rawQueryText": "SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v FROM responses WHERE session_id = '${session}' AND agent = 'Main session' ORDER BY ts",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 24,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "auto",
+      "spanNulls": true
+     },
+     "unit": "short",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "description": "Input tokens sent with each API response, cached or not. A drop marks a compaction.",
+   "interval": "1d"
+  },
+  {
+   "id": 50,
    "type": "table",
    "title": "Time by category",
    "datasource": {
@@ -562,7 +622,7 @@
    ]
   },
   {
-   "id": 50,
+   "id": 51,
    "type": "barchart",
    "title": "Spend by agent",
    "datasource": {
@@ -637,7 +697,7 @@
    }
   },
   {
-   "id": 51,
+   "id": 52,
    "type": "barchart",
    "title": "Spend by activity",
    "datasource": {
@@ -712,7 +772,7 @@
    }
   },
   {
-   "id": 52,
+   "id": 53,
    "type": "table",
    "title": "Slowest tool calls",
    "datasource": {

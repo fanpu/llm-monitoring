@@ -1,0 +1,1229 @@
+{
+ "uid": "lm-activity",
+ "title": "Activity",
+ "tags": [
+  "llm-monitoring"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "Dashboards",
+   "tags": [
+    "llm-monitoring"
+   ],
+   "asDropdown": true,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 78,
+   "type": "stat",
+   "title": "Most agents working in one hour",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT max(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "rawQueryText": "SELECT max(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Agent-hours of working time in the busiest hour. 3.0 means three agents working for the whole hour, or six for half of it."
+  },
+  {
+   "id": 79,
+   "type": "stat",
+   "title": "Agents working, average over active hours",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "rawQueryText": "SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 80,
+   "type": "stat",
+   "title": "Turns",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT count(*) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "rawQueryText": "SELECT count(*) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "A turn is the stretch a main session runs on its own after one of your messages."
+  },
+  {
+   "id": 81,
+   "type": "stat",
+   "title": "Average turn length",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT avg(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "rawQueryText": "SELECT avg(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "s",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 82,
+   "type": "stat",
+   "title": "Longest turn",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT max(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "rawQueryText": "SELECT max(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "s",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 83,
+   "type": "stat",
+   "title": "Average wait for your reply",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT avg(response_secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "rawQueryText": "SELECT avg(response_secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "s",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Time a finished turn sat waiting for your next message, not counting time the Mac was asleep."
+  },
+  {
+   "id": 84,
+   "type": "timeseries",
+   "title": "Agents working at once, by hour",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "short",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "description": "Agent-hours of working time in each hour, which is the average number of agents working during it.",
+   "interval": "1d"
+  },
+  {
+   "id": 77,
+   "type": "state-timeline",
+   "title": "Busiest sessions",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "WITH top AS (SELECT session_id FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent = 'Main session' AND category NOT IN ('Waiting for you', 'Mac asleep or unattributed') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 12) SELECT time, k, v FROM ( SELECT g.ts AS time, strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30) AS k, CASE g.category WHEN 'Model generating' THEN 0 WHEN 'Writing code' THEN 1 WHEN 'Running commands' THEN 2 WHEN 'Reading and other tools' THEN 3 WHEN 'Waiting on subagents and background work' THEN 4 WHEN 'Waiting for you' THEN 5 WHEN 'Mac asleep or unattributed' THEN 6 END AS v FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' AND g.ts >= $__from / 1000 AND g.ts < $__to / 1000 UNION ALL SELECT max(g.ts_end), strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30), 7 FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' GROUP BY s.session_id) ORDER BY time",
+     "rawQueryText": "WITH top AS (SELECT session_id FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent = 'Main session' AND category NOT IN ('Waiting for you', 'Mac asleep or unattributed') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 12) SELECT time, k, v FROM ( SELECT g.ts AS time, strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30) AS k, CASE g.category WHEN 'Model generating' THEN 0 WHEN 'Writing code' THEN 1 WHEN 'Running commands' THEN 2 WHEN 'Reading and other tools' THEN 3 WHEN 'Waiting on subagents and background work' THEN 4 WHEN 'Waiting for you' THEN 5 WHEN 'Mac asleep or unattributed' THEN 6 END AS v FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' AND g.ts >= $__from / 1000 AND g.ts < $__to / 1000 UNION ALL SELECT max(g.ts_end), strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30), 7 FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' GROUP BY s.session_id) ORDER BY time",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 24,
+    "h": 12
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "spanNulls": true
+     },
+     "displayName": "${__field.labels.k}",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Model generating",
+         "color": "#338ced",
+         "index": 0
+        },
+        "1": {
+         "text": "Writing code",
+         "color": "#e76624",
+         "index": 1
+        },
+        "2": {
+         "text": "Running commands",
+         "color": "#00a888",
+         "index": 2
+        },
+        "3": {
+         "text": "Reading and other tools",
+         "color": "#d28e05",
+         "index": 3
+        },
+        "4": {
+         "text": "Waiting on subagents and background work",
+         "color": "#e24d8b",
+         "index": 4
+        },
+        "5": {
+         "text": "Waiting for you",
+         "color": "#0aac23",
+         "index": 5
+        },
+        "6": {
+         "text": "Mac asleep or unattributed",
+         "color": "#6b7078",
+         "index": 6
+        },
+        "7": {
+         "text": "Ended",
+         "color": "transparent",
+         "index": 7
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "mergeValues": true,
+    "showValue": "never",
+    "rowHeight": 0.8,
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "description": "What each main session was doing over time, for the 12 sessions with the most active time in the range."
+  },
+  {
+   "id": 85,
+   "type": "barchart",
+   "title": "Turns by length",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT substr(CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "rawQueryText": "SELECT substr(CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Turns"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   },
+   "description": "How long main sessions ran on their own after each of your messages, not counting time the Mac was asleep."
+  },
+  {
+   "id": 86,
+   "type": "barchart",
+   "title": "Turns by how long they waited for your reply",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT substr(CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND response_secs IS NOT NULL GROUP BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "rawQueryText": "SELECT substr(CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND response_secs IS NOT NULL GROUP BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 27,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Turns"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   }
+  },
+  {
+   "id": 87,
+   "type": "barchart",
+   "title": "Time agents spent waiting for you, by hour of day",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you' GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you' GROUP BY 1 ORDER BY 1",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "suffix: h",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Time agents spent waiting for you,"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   }
+  },
+  {
+   "id": 88,
+   "type": "barchart",
+   "title": "Working time by hour of day",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1 ORDER BY 1",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 35,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "suffix: h",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Working time"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   }
+  },
+  {
+   "id": 89,
+   "type": "table",
+   "title": "Working hours by hour and weekday",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sun FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sun FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 43,
+    "w": 24,
+    "h": 20
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "cellOptions": {
+       "type": "gauge",
+       "mode": "basic",
+       "valueDisplayMode": "text"
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0,
+     "decimals": 1
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Mon"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tue"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Wed"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Thu"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fri"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sat"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sun"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hour"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hour"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "auto"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "hour": "Hour",
+       "Mon": "Mon",
+       "Tue": "Tue",
+       "Wed": "Wed",
+       "Thu": "Thu",
+       "Fri": "Fri",
+       "Sat": "Sat",
+       "Sun": "Sun"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 90,
+   "type": "table",
+   "title": "Spend by hour and weekday",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN usd END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN usd END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN usd END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN usd END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN usd END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN usd END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN usd END) AS Sun FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN usd END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN usd END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN usd END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN usd END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN usd END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN usd END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN usd END) AS Sun FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 63,
+    "w": 24,
+    "h": 20
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "cellOptions": {
+       "type": "gauge",
+       "mode": "basic",
+       "valueDisplayMode": "text"
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0,
+     "decimals": 1
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Mon"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tue"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Wed"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Thu"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fri"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sat"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sun"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hour"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hour"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "auto"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "hour": "Hour",
+       "Mon": "Mon",
+       "Tue": "Tue",
+       "Wed": "Wed",
+       "Thu": "Thu",
+       "Fri": "Fri",
+       "Sat": "Sat",
+       "Sun": "Sun"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

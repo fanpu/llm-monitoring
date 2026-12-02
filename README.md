@@ -7,7 +7,7 @@ It reads the transcripts Claude Code already writes to `~/.claude/projects`. It 
 You get two views of the same data.
 
 - A terminal summary (`llm-monitoring`).
-- Grafana dashboards backed by a SQLite database (Overview, Spend, Time, Tools, Sessions, and a per-session drill-down), with a time-range picker and panels you can edit.
+- Grafana dashboards backed by a SQLite database, with a time-range picker, drill-down into single sessions, and panels you can edit.
 
 ![Overview dashboard: spend, working time and sessions, with spend by day, project and agent](docs/overview.png)
 
@@ -87,9 +87,36 @@ This is an estimate of what the usage would cost on the API. On a subscription p
 
 Spend is broken down by model, token type, project, agent (main session or subagent type) and activity. Activity is the tool a response called. A response that called several tools is shared equally between them. Most of a response's cost is re-reading the conversation so far, so a tool's spend mostly reflects how often it is called in long sessions.
 
+## Dashboards
+
+| Dashboard | What it answers |
+|---|---|
+| Overview | How much did I spend and how long did agents work, by day, project and agent? |
+| Spend | Where does the money go, by model, token type, agent, project and activity? |
+| Budget | Spend this month, per day, by week and by month. Follows the calendar, not the time picker. |
+| Subagents | How many subagent runs, what each cost and did, and which sessions fan out most. |
+| Cache | What prompt caching costs, and how much was lost to cache misses after idle gaps. |
+| Context | How large prompts get, what large prompts cost, and when conversations were compacted. |
+| Time | Where the time goes by category, and the slowest tool calls. |
+| Activity | How many agents work at once, how long sessions run between your messages, how long they wait for you, and when in the week work happens. |
+| Tools | Calls, time and spend per tool. |
+| Commands | Which shell programs take the time, and how often they fail. |
+| Models | Output speed, wait before output, thinking share and effort level, per model. |
+| Errors | Failed tool calls, API errors, permission denials and interruptions. |
+| Sessions | Every session in the range, by spend. |
+| Session | One session: timeline, prompt size over time, spend by agent and activity, slowest calls. |
+
+Every figure is computed from what the transcripts record. Three definitions are worth knowing.
+
+- **Turn.** The stretch a main session runs on its own after one of your messages, not counting time the Mac was asleep.
+- **Cache miss.** A response that wrote most of the previous prompt to the cache again and read little of it, which happens when the cached conversation has expired. Its cost is what those tokens cost as a cache write beyond what they would have cost as a cache read.
+- **Program.** For a shell command, the first real command in the line, after any `cd`, variable assignments and wrappers such as `sudo`. `git commit` and `python train.py` are programs.
+
+The Budget dashboard's "month total at this daily rate" is this month's spend per day so far multiplied by the days in the month. It is arithmetic, not a forecast.
+
 ## Grafana
 
-Each build writes `~/.cache/llm-monitoring/llm_monitoring.db` with five tables.
+Each build writes `~/.cache/llm-monitoring/llm_monitoring.db` with these tables.
 
 | Table | One row per |
 |---|---|
@@ -98,6 +125,9 @@ Each build writes `~/.cache/llm-monitoring/llm_monitoring.db` with five tables.
 | `responses` | API response, with token counts and cost parts |
 | `response_tools` | (response, tool it called) pair |
 | `tool_calls` | completed tool call |
+| `subagent_runs` | subagent run |
+| `turns` | turn of a main session |
+| `events` | API error, permission denial, interruption or compaction |
 
 The schema is in `llm_monitoring.py` under `SCHEMA`. Grafana reads the file through the `frser-sqlite-datasource` plugin.
 
