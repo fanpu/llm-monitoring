@@ -1,0 +1,1044 @@
+{
+ "uid": "ct-spend",
+ "title": "Spend",
+ "tags": [
+  "claude-time"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "claude-time",
+   "tags": [
+    "claude-time"
+   ],
+   "asDropdown": false,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "claude-time"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 12,
+   "type": "stat",
+   "title": "Spend, API list price",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
+  },
+  {
+   "id": 13,
+   "type": "stat",
+   "title": "Per API response",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd) / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd) / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD",
+     "decimals": 3
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 14,
+   "type": "stat",
+   "title": "API responses",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 15,
+   "type": "stat",
+   "title": "Prompt cache share of spend",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd_cache_read + usd_cache_write_5m + usd_cache_write_1h) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd_cache_read + usd_cache_write_5m + usd_cache_write_1h) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "percentunit",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 16,
+   "type": "stat",
+   "title": "Output share of spend",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(usd_output_visible + usd_output_thinking) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd_output_visible + usd_output_thinking) / sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "percentunit",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 17,
+   "type": "stat",
+   "title": "Prompt size per response",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Average input tokens per API response, cached or not. Larger prompts cost more on every turn."
+  },
+  {
+   "id": 18,
+   "type": "timeseries",
+   "title": "Spend by day, by model",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 19,
+   "type": "timeseries",
+   "title": "Spend by day, by token type",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache reads' AS k, sum(usd_cache_read) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache writes, 5 min' AS k, sum(usd_cache_write_5m) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache writes, 1 hour' AS k, sum(usd_cache_write_1h) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Output, visible' AS k, sum(usd_output_visible) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Output, thinking' AS k, sum(usd_output_thinking) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Uncached input' AS k, sum(usd_input) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Web searches' AS k, sum(usd_web_search) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1",
+     "rawQueryText": "SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache reads' AS k, sum(usd_cache_read) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache writes, 5 min' AS k, sum(usd_cache_write_5m) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Cache writes, 1 hour' AS k, sum(usd_cache_write_1h) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Output, visible' AS k, sum(usd_output_visible) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Output, thinking' AS k, sum(usd_output_thinking) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Uncached input' AS k, sum(usd_input) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Web searches' AS k, sum(usd_web_search) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 20,
+   "type": "timeseries",
+   "title": "Spend by day, by agent",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 21,
+   "type": "timeseries",
+   "title": "Spend by day, by project",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 13,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "currencyUSD",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 22,
+   "type": "barchart",
+   "title": "Spend by token type",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT k, v FROM (SELECT 'Cache reads' AS k, sum(usd_cache_read) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Cache writes, 5 min' AS k, sum(usd_cache_write_5m) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Cache writes, 1 hour' AS k, sum(usd_cache_write_1h) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Output, visible' AS k, sum(usd_output_visible) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Output, thinking' AS k, sum(usd_output_thinking) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Uncached input' AS k, sum(usd_input) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Web searches' AS k, sum(usd_web_search) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') WHERE v > 0 ORDER BY 2 DESC",
+     "rawQueryText": "SELECT k, v FROM (SELECT 'Cache reads' AS k, sum(usd_cache_read) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Cache writes, 5 min' AS k, sum(usd_cache_write_5m) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Cache writes, 1 hour' AS k, sum(usd_cache_write_1h) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Output, visible' AS k, sum(usd_output_visible) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Output, thinking' AS k, sum(usd_output_thinking) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Uncached input' AS k, sum(usd_input) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' UNION ALL SELECT 'Web searches' AS k, sum(usd_web_search) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') WHERE v > 0 ORDER BY 2 DESC",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 22,
+    "w": 8,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": false
+     },
+     "unit": "currencyUSD",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#257de0"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Spend"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "horizontal",
+    "xField": "k",
+    "showValue": "always",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34
+   }
+  },
+  {
+   "id": 23,
+   "type": "barchart",
+   "title": "Spend by model",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT model AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 2 DESC",
+     "rawQueryText": "SELECT model AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 2 DESC",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 22,
+    "w": 8,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": false
+     },
+     "unit": "currencyUSD",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#257de0"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Spend"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "horizontal",
+    "xField": "k",
+    "showValue": "always",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34
+   }
+  },
+  {
+   "id": 24,
+   "type": "barchart",
+   "title": "Spend by activity",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 2 DESC LIMIT 12",
+     "rawQueryText": "SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 2 DESC LIMIT 12",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 22,
+    "w": 8,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": false
+     },
+     "unit": "currencyUSD",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#257de0"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Spend"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "horizontal",
+    "xField": "k",
+    "showValue": "always",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34
+   },
+   "description": "Spend of the API responses that called each tool. A response that called several tools is shared equally between them. Most of a response's cost is re-reading the conversation so far."
+  },
+  {
+   "id": 25,
+   "type": "table",
+   "title": "By model",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT model, count(*) AS responses, sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) AS prompt_per_response, sum(input_tokens) AS uncached_input, sum(cache_write_tokens) AS cache_writes, sum(cache_read_tokens) AS cache_reads, sum(output_tokens) AS output, sum(thinking_tokens) AS thinking, sum(usd) AS spend, sum(usd) / count(*) AS spend_per_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY spend DESC",
+     "rawQueryText": "SELECT model, count(*) AS responses, sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) AS prompt_per_response, sum(input_tokens) AS uncached_input, sum(cache_write_tokens) AS cache_writes, sum(cache_read_tokens) AS cache_reads, sum(output_tokens) AS output, sum(thinking_tokens) AS thinking, sum(usd) AS spend, sum(usd) / count(*) AS spend_per_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY spend DESC",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 31,
+    "w": 24,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Responses"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Prompt per response"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Uncached input"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cache writes"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cache reads"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Output"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Thinking"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend per response"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "model": "Model",
+       "responses": "Responses",
+       "prompt_per_response": "Prompt per response",
+       "uncached_input": "Uncached input",
+       "cache_writes": "Cache writes",
+       "cache_reads": "Cache reads",
+       "output": "Output",
+       "thinking": "Thinking",
+       "spend": "Spend",
+       "spend_per_response": "Spend per response"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

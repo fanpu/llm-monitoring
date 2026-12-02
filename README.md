@@ -1,1 +1,120 @@
 # llm-monitoring
+
+`claude-time` shows where the time, tokens and money go in your Claude Code sessions.
+
+It reads the transcripts Claude Code already writes to `~/.claude/projects`. It needs no hooks, changes nothing about how sessions run, and covers past sessions as well as new ones. Everything stays on your machine.
+
+You get three views of the same data.
+
+- A terminal summary (`claude-time --text`).
+- A built-in web page with six tabs (Overview, Time, Spend, Tokens, Tools, Sessions).
+- Grafana dashboards backed by a SQLite database, for a time-range picker, drill-down, and panels you can edit.
+
+## Quick start
+
+The parser needs Python 3.10 or later and has no dependencies.
+
+```
+python3 claude_time.py --text            # summary of the last 7 days
+python3 claude_time.py --text --days 30 --project my-repo
+python3 claude_time.py                   # build the web page and open it
+```
+
+The first run reads every transcript and can take 10 to 20 seconds. Later runs re-read only sessions that changed.
+
+## Install as a service (macOS)
+
+```
+brew install grafana        # optional, for the Grafana dashboards
+python3 install.py
+```
+
+`install.py` does three things.
+
+1. It links the `claude-time` command into `~/.local/bin`.
+2. It starts a launchd service that rebuilds the data every 10 minutes and serves the built-in page on `http://127.0.0.1:8378`.
+3. If Grafana is installed, it starts a Grafana server on `http://127.0.0.1:8379` with the SQLite plugin and the dashboards loaded.
+
+`python3 install.py --uninstall` stops and removes the services. Your data and Grafana itself are left in place.
+
+Both servers listen on localhost only and have no sign-in. They show prompts and command lines from your sessions, so do not put them on the public internet.
+
+### Tailscale
+
+To reach the pages from your other devices, forward the ports over your tailnet.
+
+```
+tailscale serve --bg --https=8443 http://127.0.0.1:8378     # built-in page
+tailscale serve --bg --https=8444 http://127.0.0.1:8379     # Grafana
+tailscale serve --https=8443 off                            # stop forwarding
+```
+
+Use `tailscale serve`, which is limited to your tailnet. Never use `tailscale funnel`, which is public.
+
+## How time is classified
+
+Every row in a transcript has a timestamp. The gap between two consecutive rows is assigned to one category, based on what the session was doing in that gap.
+
+| Category | The gap counts here when |
+|---|---|
+| Model generating | the model was producing thinking, a response, or a tool call other than an edit, or had been sent a request and had not started answering |
+| Writing code | the model was generating an Edit or Write call, or that call was being applied |
+| Running commands | a Bash call was executing |
+| Reading and other tools | any other tool call was executing |
+| Waiting on subagents and background work | the session was blocked on a subagent, or idle until a background task or subagent reported back |
+| Waiting for you | the turn had ended and the next thing to arrive was your message, or a question to you was open |
+| Mac asleep or unattributed | `pmset -g log` shows the Mac asleep, or no rule above applies |
+
+Subagent transcripts are classified the same way and reported separately, as summed agent time.
+
+"Waiting for you" and "Mac asleep or unattributed" usually dominate, so the dashboards leave them out of time totals by default. You can switch any category on or off.
+
+## How spend is estimated
+
+Each API response in a transcript records its token counts. `claude-time` multiplies them by Anthropic's API list prices, with uncached input, 5-minute cache writes, 1-hour cache writes, cache reads and output each at their own rate. It also applies fast mode, US-only inference, Claude Haiku 5.5 long-prompt rates and web search fees where the transcript records them.
+
+The prices are in the `PRICES` table in `claude_time.py`, read from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-02. Update the table when prices change.
+
+This is an estimate of what the usage would cost on the API. On a subscription plan it is not what you were charged.
+
+Spend is broken down by model, token type, project, agent (main session or subagent type) and activity. Activity is the tool a response called. A response that called several tools is shared equally between them. Most of a response's cost is re-reading the conversation so far, so a tool's spend mostly reflects how often it is called in long sessions.
+
+## Grafana
+
+Each build writes `~/.claude/cache/claude-time/claude_time.db` with five tables.
+
+| Table | One row per |
+|---|---|
+| `sessions` | session |
+| `segments` | classified time interval, cut at hour boundaries |
+| `responses` | API response, with token counts and cost parts |
+| `response_tools` | (response, tool it called) pair |
+| `tool_calls` | completed tool call |
+
+The schema is in `claude_time.py` under `SCHEMA`. Grafana reads the file through the `frser-sqlite-datasource` plugin.
+
+- `grafana/build_dashboards.py` generates the dashboards as JSON in `grafana/dashboards`. Edit it and re-run it, and Grafana picks up the change within 30 seconds. It needs the database to exist, because it reads column names from it.
+- `grafana/check_queries.py` runs every panel's query through Grafana and reports errors or empty results.
+- Dashboards edited in the Grafana UI are overwritten the next time the generator runs. Save your own panels under a new dashboard name.
+
+Grafana's "Last 7 days" is a rolling 168 hours. The built-in page counts 7 calendar days, so the two totals differ.
+
+## Limits
+
+- **Sleep history.** macOS keeps about a week of sleep log. Each build saves what it sees, so coverage is continuous from the first run onward. Sleep before that stays inside whichever category it fell in, which inflates long tool calls and waits from that period.
+- **Approval prompts.** A tool call's duration includes any time it spent waiting for you to approve it. The slowest-calls tables mark those calls.
+- **Model start time.** "Waiting for the model to start" is the time from sending a request to the start of the first output block. It includes API latency, retries and rate-limit waits, and it is only separable when the first block is thinking or a tool call.
+- **Background commands.** Background shell commands are not tracked while they run. Idle time during them counts as waiting for whichever message arrives next.
+- **Platform.** The parser runs anywhere Python does. The sleep log and `install.py` are macOS only.
+- **Transcript format.** The transcript format is not a documented interface and can change between Claude Code versions.
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `claude_time.py` | parser, classifier, pricing, text report, web server |
+| `dashboard.html` | the built-in page |
+| `install.py` | service installer for macOS |
+| `grafana/` | dashboard generator, query checker, generated dashboards |
+| `~/.claude/cache/claude-time/` | parse cache, SQLite database, Grafana state (not in the repo) |
+| `~/.claude/time-dashboard/` | the built page and its data (not in the repo) |

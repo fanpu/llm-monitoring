@@ -1,0 +1,325 @@
+{
+ "uid": "ct-sessions",
+ "title": "Sessions",
+ "tags": [
+  "claude-time"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "claude-time",
+   "tags": [
+    "claude-time"
+   ],
+   "asDropdown": false,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "claude-time"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 41,
+   "type": "table",
+   "title": "Sessions in this time range, by spend",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.usd AS spend, coalesce(w.secs, 0) / 3600.0 AS working_time, r.out AS output_tokens, r.n AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN w USING (session_id) ORDER BY r.usd DESC LIMIT 500",
+     "rawQueryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.usd AS spend, coalesce(w.secs, 0) / 3600.0 AS working_time, r.out AS output_tokens, r.n AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN w USING (session_id) ORDER BY r.usd DESC LIMIT 500",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Working time"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Working time"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Output tokens"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Started"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Working time"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Output tokens"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Responses"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Subagents"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Session"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open session",
+          "url": "/d/ct-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "session_id"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "from_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "started": "Started",
+       "session": "Session",
+       "project": "Project",
+       "spend": "Spend",
+       "working_time": "Working time",
+       "output_tokens": "Output tokens",
+       "responses": "Responses",
+       "subagents": "Subagents",
+       "session_id": "session_id",
+       "from_ms": "from_ms",
+       "to_ms": "to_ms"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,891 @@
+{
+ "uid": "ct-time",
+ "title": "Time",
+ "tags": [
+  "claude-time"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "links": [
+  {
+   "type": "dashboards",
+   "title": "claude-time",
+   "tags": [
+    "claude-time"
+   ],
+   "asDropdown": false,
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "claude-time"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "refresh": 2,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "agents",
+    "label": "Agents",
+    "type": "custom",
+    "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
+    "current": {
+     "text": "All agents",
+     "value": "%"
+    },
+    "options": [
+     {
+      "text": "All agents",
+      "value": "%",
+      "selected": true
+     },
+     {
+      "text": "Main sessions",
+      "value": "Main session"
+     },
+     {
+      "text": "Subagents",
+      "value": "Subagent%"
+     }
+    ]
+   },
+   {
+    "name": "category",
+    "label": "Count time in",
+    "type": "custom",
+    "multi": true,
+    "includeAll": false,
+    "query": "Model generating, Writing code, Running commands, Reading and other tools, Waiting on subagents and background work, Waiting for you, Mac asleep or unattributed",
+    "current": {
+     "text": [
+      "Model generating",
+      "Writing code",
+      "Running commands",
+      "Reading and other tools",
+      "Waiting on subagents and background work"
+     ],
+     "value": [
+      "Model generating",
+      "Writing code",
+      "Running commands",
+      "Reading and other tools",
+      "Waiting on subagents and background work"
+     ]
+    },
+    "options": [
+     {
+      "text": "Model generating",
+      "value": "Model generating",
+      "selected": true
+     },
+     {
+      "text": "Writing code",
+      "value": "Writing code",
+      "selected": true
+     },
+     {
+      "text": "Running commands",
+      "value": "Running commands",
+      "selected": true
+     },
+     {
+      "text": "Reading and other tools",
+      "value": "Reading and other tools",
+      "selected": true
+     },
+     {
+      "text": "Waiting on subagents and background work",
+      "value": "Waiting on subagents and background work",
+      "selected": true
+     },
+     {
+      "text": "Waiting for you",
+      "value": "Waiting for you",
+      "selected": false
+     },
+     {
+      "text": "Mac asleep or unattributed",
+      "value": "Mac asleep or unattributed",
+      "selected": false
+     }
+    ]
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 26,
+   "type": "stat",
+   "title": "Counted time",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "suffix: h",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   },
+   "description": "Time in the categories selected above."
+  },
+  {
+   "id": 27,
+   "type": "stat",
+   "title": "Working time",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "suffix: h",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 28,
+   "type": "stat",
+   "title": "Model generating",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Model generating'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Model generating'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "suffix: h",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 29,
+   "type": "stat",
+   "title": "Running commands",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Running commands'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Running commands'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "suffix: h",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 30,
+   "type": "stat",
+   "title": "Waiting for you",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 8,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "suffix: h",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 31,
+   "type": "stat",
+   "title": "Spend per working hour",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
+     "rawQueryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 16,
+    "y": 3,
+    "w": 8,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 32,
+   "type": "timeseries",
+   "title": "Time by day",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1",
+     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1",
+     "queryType": "time series",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "barWidthFactor": 0.7,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "showPoints": "never"
+     },
+     "unit": "suffix: h",
+     "min": 0,
+     "displayName": "${__field.labels.k}"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Model generating"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#257de0"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Writing code"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#f47230"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Running commands"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00b894"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Reading and other tools"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#f2a600"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Waiting on subagents and background work"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#ee7fac"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Waiting for you"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#008a17"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Mac asleep or unattributed"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#b5bac2"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d"
+  },
+  {
+   "id": 33,
+   "type": "table",
+   "title": "Where the time went",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
+     "rawQueryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 24,
+    "h": 12
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Duration"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: h"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Duration"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "category": "Category",
+       "detail": "Detail",
+       "duration": "Duration",
+       "share": "Share"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "type": "table",
+   "title": "Slowest tool calls",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "claude-time"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "claude-time"
+     },
+     "refId": "A",
+     "queryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
+     "rawQueryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 25,
+    "w": 24,
+    "h": 12
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Duration"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Time"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Duration"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tool"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Asked you"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tool"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open session",
+          "url": "/d/ct-session/session?var-session=${__data.fields.session_id}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "session_id"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "from_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hideFrom.viz",
+        "value": true
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "description": "A call's duration includes any time it waited for your approval.",
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "time": "Time",
+       "duration": "Duration",
+       "tool": "Tool",
+       "input": "Input",
+       "project": "Project",
+       "agent": "Agent",
+       "asked_you": "Asked you",
+       "session_id": "session_id",
+       "from_ms": "from_ms",
+       "to_ms": "to_ms"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
