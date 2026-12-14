@@ -74,7 +74,7 @@ def respond(t, sid, project, agent, run, model, ctx, tools, wait, gen):
     c = ct.price(model, u)
     effort = rnd.choices(["medium", "high", "xhigh"], [6, 3, 1])[0]
     db["responses"].append((t, sid, project, agent, model, ", ".join(tools), u["input_tokens"], u["output_tokens"], u["cache_read_input_tokens"],
-                            u["cache_creation_input_tokens"], u["output_tokens_details"]["thinking_tokens"], sum(c), *c, run, effort, wait, gen))
+                            u["cache_creation_input_tokens"], u["output_tokens_details"]["thinking_tokens"], sum(c), *c, run, effort, wait, gen, None))
     for name in tools or ["Reply with no tool call"]:
         w = 1.0 / max(len(tools), 1)
         db["response_tools"].append((t, sid, project, agent, model, name, w, sum(c) * w))
@@ -135,7 +135,7 @@ for n in range(400):
             break
         t = seg(t, min(rnd.choice([20, 45, 90, 240, 600, 1800]) * rnd.uniform(0.5, 1.5), NOW - 60 - t), sid, project,
                 "Main session", sid, "user", "Idle until your next message")
-    sessions.append({"id": sid, "project": project, "title": rnd.choice(PROJECTS[project]), "start": start, "end": t,
+    sessions.append({"id": sid, "client": ct.CLAUDE, "project": project, "title": rnd.choice(PROJECTS[project]), "start": start, "end": t,
                      "humans": rnd.randint(2, 9), "subagents": subs})
 
 ct.DB = sys.argv[1] if len(sys.argv) > 1 else "llm_monitoring_demo.db"

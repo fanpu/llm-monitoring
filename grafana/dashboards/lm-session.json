@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -77,7 +94,7 @@
      "uid": "llm-monitoring"
     },
     "refresh": 2,
-    "query": "SELECT substr(title, 1, 70) || '  (' || strftime('%m-%d %H:%M', started, 'unixepoch', 'localtime') || ')' AS __text, session_id AS __value FROM sessions ORDER BY started DESC"
+    "query": "SELECT client || ' / ' || substr(title, 1, 60) || '  (' || strftime('%m-%d %H:%M', started, 'unixepoch', 'localtime') || ')' AS __text, session_id AS __value FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY started DESC"
    }
   ]
  },
@@ -132,7 +149,7 @@
     },
     "textMode": "value"
    },
-   "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
+   "description": "Estimated spend at standard API list prices. Responses with no estimate still count in sessions and token totals. Subscription charges are separate."
   },
   {
    "id": 33,
@@ -241,7 +258,7 @@
   {
    "id": 35,
    "type": "stat",
-   "title": "Output tokens",
+   "title": "Total tokens",
    "datasource": {
     "type": "frser-sqlite-datasource",
     "uid": "llm-monitoring"
@@ -253,8 +270,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(output_tokens) FROM responses WHERE session_id = '${session}'",
-     "rawQueryText": "SELECT sum(output_tokens) FROM responses WHERE session_id = '${session}'",
+     "queryText": "SELECT sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) FROM responses WHERE session_id = '${session}'",
+     "rawQueryText": "SELECT sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) FROM responses WHERE session_id = '${session}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -417,9 +434,9 @@
    ],
    "gridPos": {
     "x": 0,
-    "y": 4,
+    "y": 6,
     "w": 24,
-    "h": 6
+    "h": 4
    },
    "fieldConfig": {
     "defaults": {
@@ -481,6 +498,113 @@
   },
   {
    "id": 38,
+   "type": "table",
+   "title": "Models in this session",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT model, count(*) AS responses, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, sum(usd) AS spend, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE session_id = '${session}' GROUP BY model ORDER BY tokens DESC",
+     "rawQueryText": "SELECT model, count(*) AS responses, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, sum(usd) AS spend, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE session_id = '${session}' GROUP BY model ORDER BY tokens DESC",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 24,
+    "h": 6
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Responses"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tokens"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Price coverage"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "model": "Model",
+       "responses": "Responses",
+       "tokens": "Tokens",
+       "spend": "Spend",
+       "price_coverage": "Price coverage"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 39,
    "type": "timeseries",
    "title": "Prompt size per response, main session",
    "datasource": {
@@ -494,8 +618,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v FROM responses WHERE session_id = '${session}' AND agent = 'Main session' ORDER BY ts",
-     "rawQueryText": "SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v FROM responses WHERE session_id = '${session}' AND agent = 'Main session' ORDER BY ts",
+     "queryText": "WITH series AS (SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v FROM responses WHERE session_id = '${session}' AND agent = 'Main session' ORDER BY ts) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v FROM responses WHERE session_id = '${session}' AND agent = 'Main session' ORDER BY ts) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -506,7 +630,7 @@
    ],
    "gridPos": {
     "x": 0,
-    "y": 20,
+    "y": 26,
     "w": 24,
     "h": 7
    },
@@ -536,11 +660,11 @@
      "sort": "desc"
     }
    },
-   "description": "Input tokens sent with each API response, cached or not. A drop marks a compaction.",
+   "description": "All input tokens sent with each response, including cached input.",
    "interval": "1d"
   },
   {
-   "id": 39,
+   "id": 40,
    "type": "table",
    "title": "Time by category",
    "datasource": {
@@ -566,7 +690,7 @@
    ],
    "gridPos": {
     "x": 0,
-    "y": 20,
+    "y": 33,
     "w": 24,
     "h": 10
    },
@@ -622,7 +746,7 @@
    ]
   },
   {
-   "id": 40,
+   "id": 41,
    "type": "barchart",
    "title": "Spend by agent",
    "datasource": {
@@ -697,7 +821,7 @@
    }
   },
   {
-   "id": 41,
+   "id": 42,
    "type": "barchart",
    "title": "Spend by activity",
    "datasource": {
@@ -772,7 +896,7 @@
    }
   },
   {
-   "id": 42,
+   "id": 43,
    "type": "table",
    "title": "Slowest tool calls",
    "datasource": {
@@ -798,7 +922,7 @@
    ],
    "gridPos": {
     "x": 0,
-    "y": 30,
+    "y": 43,
     "w": 24,
     "h": 10
    },

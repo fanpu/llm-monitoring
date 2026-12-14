@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -137,8 +154,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -189,8 +206,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool != 'Reply with no tool call'",
-     "rawQueryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool != 'Reply with no tool call'",
+     "queryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool NOT IN ('Reply with no tool call', 'Tool attribution unavailable')",
+     "rawQueryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool NOT IN ('Reply with no tool call', 'Tool attribution unavailable')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -240,8 +257,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Reply with no tool call'",
-     "rawQueryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Reply with no tool call'",
+     "queryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool = 'Reply with no tool call'",
+     "rawQueryText": "SELECT sum(usd) FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool = 'Reply with no tool call'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -291,8 +308,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH c AS (SELECT tool, count(*) AS calls, sum(secs) AS secs, max(secs) AS longest FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), r AS (SELECT tool, sum(usd) AS usd, sum(responses) AS responses FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) SELECT r.tool, coalesce(c.calls, 0) AS calls, coalesce(c.secs, 0) / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest, r.usd AS spend_of_responses_that_called_it, r.usd / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') AS share_of_spend FROM r LEFT JOIN c USING (tool) ORDER BY r.usd DESC",
-     "rawQueryText": "WITH c AS (SELECT tool, count(*) AS calls, sum(secs) AS secs, max(secs) AS longest FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), r AS (SELECT tool, sum(usd) AS usd, sum(responses) AS responses FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) SELECT r.tool, coalesce(c.calls, 0) AS calls, coalesce(c.secs, 0) / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest, r.usd AS spend_of_responses_that_called_it, r.usd / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') AS share_of_spend FROM r LEFT JOIN c USING (tool) ORDER BY r.usd DESC",
+     "queryText": "WITH c AS (SELECT tool, count(*) AS calls, sum(secs) AS secs, max(secs) AS longest FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), r AS (SELECT tool, sum(usd) AS usd FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), names AS (SELECT tool FROM c UNION SELECT tool FROM r) SELECT names.tool, c.calls, c.secs / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest, r.usd AS spend_of_responses_that_called_it, r.usd / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') AS share_of_spend FROM names LEFT JOIN r USING (tool) LEFT JOIN c USING (tool) ORDER BY r.usd DESC, c.calls DESC",
+     "rawQueryText": "WITH c AS (SELECT tool, count(*) AS calls, sum(secs) AS secs, max(secs) AS longest FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), r AS (SELECT tool, sum(usd) AS usd FROM response_tools WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), names AS (SELECT tool FROM c UNION SELECT tool FROM r) SELECT names.tool, c.calls, c.secs / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest, r.usd AS spend_of_responses_that_called_it, r.usd / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') AS share_of_spend FROM names LEFT JOIN r USING (tool) LEFT JOIN c USING (tool) ORDER BY r.usd DESC, c.calls DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -436,8 +453,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, tool AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, tool AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, tool AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, tool AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",

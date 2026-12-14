@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -72,7 +89,7 @@
  },
  "panels": [
   {
-   "id": 80,
+   "id": 81,
    "type": "stat",
    "title": "Shell commands run",
    "datasource": {
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
-     "rawQueryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
+     "queryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
+     "rawQueryText": "SELECT count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -123,7 +140,7 @@
    }
   },
   {
-   "id": 81,
+   "id": 82,
    "type": "stat",
    "title": "Time running them",
    "datasource": {
@@ -137,8 +154,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -175,7 +192,7 @@
    }
   },
   {
-   "id": 82,
+   "id": 83,
    "type": "stat",
    "title": "Seconds per command",
    "datasource": {
@@ -189,8 +206,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
-     "rawQueryText": "SELECT sum(secs) / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
+     "queryText": "SELECT sum(secs) / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
+     "rawQueryText": "SELECT sum(secs) / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -227,7 +244,7 @@
    }
   },
   {
-   "id": 83,
+   "id": 84,
    "type": "stat",
    "title": "Commands that failed",
    "datasource": {
@@ -241,8 +258,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
-     "rawQueryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
+     "queryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
+     "rawQueryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -278,7 +295,7 @@
    }
   },
   {
-   "id": 84,
+   "id": 85,
    "type": "stat",
    "title": "Failure rate",
    "datasource": {
@@ -292,8 +309,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
-     "rawQueryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
+     "queryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
+     "rawQueryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -330,7 +347,7 @@
    }
   },
   {
-   "id": 85,
+   "id": 86,
    "type": "stat",
    "title": "Different programs",
    "datasource": {
@@ -344,8 +361,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(DISTINCT program) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
-     "rawQueryText": "SELECT count(DISTINCT program) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash'",
+     "queryText": "SELECT count(DISTINCT program) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
+     "rawQueryText": "SELECT count(DISTINCT program) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -381,7 +398,7 @@
    }
   },
   {
-   "id": 86,
+   "id": 87,
    "type": "barchart",
    "title": "Time by program",
    "datasource": {
@@ -395,8 +412,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
-     "rawQueryText": "SELECT program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
+     "queryText": "SELECT program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
+     "rawQueryText": "SELECT program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -457,7 +474,7 @@
    "description": "The program is the first real command in the line, after any cd, variable assignments and wrappers such as sudo."
   },
   {
-   "id": 87,
+   "id": 88,
    "type": "barchart",
    "title": "Calls by program",
    "datasource": {
@@ -471,8 +488,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT program AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
-     "rawQueryText": "SELECT program AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
+     "queryText": "SELECT program AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
+     "rawQueryText": "SELECT program AS k, count(*) AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -532,7 +549,7 @@
    }
   },
   {
-   "id": 88,
+   "id": 89,
    "type": "timeseries",
    "title": "Time by day, top programs",
    "datasource": {
@@ -546,8 +563,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' AND program IN (SELECT program FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 8) GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' AND program IN (SELECT program FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 8) GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') AND program IN (SELECT program FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 8) GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, program AS k, sum(secs) / 3600.0 AS v FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') AND program IN (SELECT program FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 8) GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -597,7 +614,7 @@
    "interval": "1d"
   },
   {
-   "id": 89,
+   "id": 90,
    "type": "table",
    "title": "Programs",
    "datasource": {
@@ -611,8 +628,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT program, count(*) AS calls, sum(secs) / 3600.0 AS time_running, sum(secs) / count(*) AS mean, max(secs) AS longest, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate, sum(asked_user) AS asked_you FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY 3 DESC",
-     "rawQueryText": "SELECT program, count(*) AS calls, sum(secs) / 3600.0 AS time_running, sum(secs) / count(*) AS mean, max(secs) AS longest, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate, sum(asked_user) AS asked_you FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 ORDER BY 3 DESC",
+     "queryText": "SELECT program, count(*) AS calls, sum(secs) / 3600.0 AS time_running, sum(secs) / count(*) AS mean, max(secs) AS longest, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate, sum(asked_user) AS asked_you FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY 3 DESC",
+     "rawQueryText": "SELECT program, count(*) AS calls, sum(secs) / 3600.0 AS time_running, sum(secs) / count(*) AS mean, max(secs) AS longest, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate, sum(asked_user) AS asked_you FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 ORDER BY 3 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",

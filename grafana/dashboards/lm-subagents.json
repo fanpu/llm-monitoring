@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -72,7 +89,7 @@
  },
  "panels": [
   {
-   "id": 43,
+   "id": 44,
    "type": "stat",
    "title": "Subagent runs",
    "datasource": {
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -123,7 +140,7 @@
    }
   },
   {
-   "id": 44,
+   "id": 45,
    "type": "stat",
    "title": "Spend on subagents",
    "datasource": {
@@ -137,8 +154,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -172,10 +189,10 @@
     },
     "textMode": "value"
    },
-   "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
+   "description": "Estimated spend at standard API list prices. Responses with no estimate still count in sessions and token totals. Subscription charges are separate."
   },
   {
-   "id": 45,
+   "id": 46,
    "type": "stat",
    "title": "Share of all spend",
    "datasource": {
@@ -189,8 +206,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT (SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}))",
-     "rawQueryText": "SELECT (SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}))",
+     "queryText": "SELECT (SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})))",
+     "rawQueryText": "SELECT (SELECT sum(usd) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') / (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})))",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -227,7 +244,7 @@
    }
   },
   {
-   "id": 46,
+   "id": 47,
    "type": "stat",
    "title": "Spend per run",
    "datasource": {
@@ -241,8 +258,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(usd) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(usd) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -278,7 +295,7 @@
    }
   },
   {
-   "id": 47,
+   "id": 48,
    "type": "stat",
    "title": "Working time per run",
    "datasource": {
@@ -292,8 +309,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(working_secs) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(working_secs) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(working_secs) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(working_secs) / count(*) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -330,7 +347,7 @@
    }
   },
   {
-   "id": 48,
+   "id": 49,
    "type": "stat",
    "title": "Runs per session that used them",
    "datasource": {
@@ -344,8 +361,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) * 1.0 / count(DISTINCT session_id) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT count(*) * 1.0 / count(DISTINCT session_id) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT count(*) * 1.0 / count(DISTINCT session_id) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) * 1.0 / count(DISTINCT session_id) FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -381,7 +398,7 @@
    }
   },
   {
-   "id": 49,
+   "id": 50,
    "type": "timeseries",
    "title": "Subagent spend by day",
    "datasource": {
@@ -395,8 +412,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, sum(usd) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -446,7 +463,7 @@
    "interval": "1d"
   },
   {
-   "id": 50,
+   "id": 51,
    "type": "timeseries",
    "title": "Subagent runs by day",
    "datasource": {
@@ -460,8 +477,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, agent AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -511,7 +528,7 @@
    "interval": "1d"
   },
   {
-   "id": 51,
+   "id": 52,
    "type": "barchart",
    "title": "Runs by spend",
    "datasource": {
@@ -525,8 +542,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT substr(CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END ORDER BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END",
-     "rawQueryText": "SELECT substr(CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END ORDER BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END",
+     "queryText": "SELECT substr(CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END ORDER BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END",
+     "rawQueryText": "SELECT substr(CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END ORDER BY CASE WHEN usd < 0.5 THEN '1. under 0.5 USD' WHEN usd < 2 THEN '2. 0.5 to 2 USD' WHEN usd < 5 THEN '3. 2 to 5 USD' WHEN usd < 20 THEN '4. 5 to 20 USD' WHEN usd < 50 THEN '5. 20 to 50 USD' ELSE '6. over 50 USD' END",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -537,82 +554,6 @@
    ],
    "gridPos": {
     "x": 0,
-    "y": 15,
-    "w": 12,
-    "h": 8
-   },
-   "fieldConfig": {
-    "defaults": {
-     "custom": {
-      "fillOpacity": 90,
-      "lineWidth": 0,
-      "axisGridShow": true
-     },
-     "unit": "short",
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "#338ced"
-     },
-     "min": 0
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "v"
-      },
-      "properties": [
-       {
-        "id": "displayName",
-        "value": "Runs"
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "orientation": "vertical",
-    "xField": "k",
-    "showValue": "never",
-    "barWidth": 0.72,
-    "groupWidth": 0.9,
-    "legend": {
-     "showLegend": false
-    },
-    "tooltip": {
-     "mode": "single"
-    },
-    "xTickLabelMaxLength": 34,
-    "xTickLabelSpacing": 50
-   }
-  },
-  {
-   "id": 52,
-   "type": "barchart",
-   "title": "Runs by working time",
-   "datasource": {
-    "type": "frser-sqlite-datasource",
-    "uid": "llm-monitoring"
-   },
-   "targets": [
-    {
-     "datasource": {
-      "type": "frser-sqlite-datasource",
-      "uid": "llm-monitoring"
-     },
-     "refId": "A",
-     "queryText": "SELECT substr(CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
-     "rawQueryText": "SELECT substr(CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
-     "queryType": "table",
-     "timeColumns": [
-      "time",
-      "started",
-      "ended"
-     ]
-    }
-   ],
-   "gridPos": {
-    "x": 12,
     "y": 15,
     "w": 12,
     "h": 8
@@ -664,6 +605,82 @@
   },
   {
    "id": 53,
+   "type": "barchart",
+   "title": "Runs by working time",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "llm-monitoring"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "llm-monitoring"
+     },
+     "refId": "A",
+     "queryText": "SELECT substr(CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "rawQueryText": "SELECT substr(CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN working_secs / 60.0 < 1 THEN '1. under 1 min' WHEN working_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN working_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN working_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN working_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "queryType": "table",
+     "timeColumns": [
+      "time",
+      "started",
+      "ended"
+     ]
+    }
+   ],
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "axisGridShow": true
+     },
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "v"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Runs"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "xField": "k",
+    "showValue": "never",
+    "barWidth": 0.72,
+    "groupWidth": 0.9,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "xTickLabelMaxLength": 34,
+    "xTickLabelSpacing": 50
+   }
+  },
+  {
+   "id": 54,
    "type": "table",
    "title": "Most expensive runs",
    "datasource": {
@@ -677,8 +694,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT r.ts AS started, r.description AS task, r.agent, r.project, r.usd AS spend, r.working_secs AS working, r.responses, r.tool_calls, r.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM subagent_runs r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND r.agent LIKE '${agents}' ORDER BY r.usd DESC LIMIT 50",
-     "rawQueryText": "SELECT r.ts AS started, r.description AS task, r.agent, r.project, r.usd AS spend, r.working_secs AS working, r.responses, r.tool_calls, r.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM subagent_runs r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND r.agent LIKE '${agents}' ORDER BY r.usd DESC LIMIT 50",
+     "queryText": "SELECT r.ts AS started, r.description AS task, r.agent, r.project, r.usd AS spend, r.working_secs AS working, r.responses, r.tool_calls, r.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM subagent_runs r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND r.agent LIKE '${agents}' ORDER BY r.usd DESC LIMIT 50",
+     "rawQueryText": "SELECT r.ts AS started, r.description AS task, r.agent, r.project, r.usd AS spend, r.working_secs AS working, r.responses, r.tool_calls, r.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM subagent_runs r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND r.agent LIKE '${agents}' ORDER BY r.usd DESC LIMIT 50",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -889,7 +906,7 @@
    ]
   },
   {
-   "id": 54,
+   "id": 55,
    "type": "table",
    "title": "Sessions by subagent spend",
    "datasource": {
@@ -903,8 +920,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH r AS (SELECT session_id, count(*) AS runs, sum(usd) AS usd FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), a AS (SELECT session_id, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.runs AS subagent_runs, r.usd AS subagent_spend, a.usd AS session_spend, r.usd / a.usd AS subagent_share, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) JOIN a USING (session_id) ORDER BY r.usd DESC LIMIT 50",
-     "rawQueryText": "WITH r AS (SELECT session_id, count(*) AS runs, sum(usd) AS usd FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), a AS (SELECT session_id, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.runs AS subagent_runs, r.usd AS subagent_spend, a.usd AS session_spend, r.usd / a.usd AS subagent_share, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) JOIN a USING (session_id) ORDER BY r.usd DESC LIMIT 50",
+     "queryText": "WITH r AS (SELECT session_id, count(*) AS runs, sum(usd) AS usd FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), a AS (SELECT session_id, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.runs AS subagent_runs, r.usd AS subagent_spend, a.usd AS session_spend, r.usd / a.usd AS subagent_share, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) JOIN a USING (session_id) ORDER BY r.usd DESC LIMIT 50",
+     "rawQueryText": "WITH r AS (SELECT session_id, count(*) AS runs, sum(usd) AS usd FROM subagent_runs WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), a AS (SELECT session_id, sum(usd) AS usd FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.runs AS subagent_runs, r.usd AS subagent_spend, a.usd AS session_spend, r.usd / a.usd AS subagent_share, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) JOIN a USING (session_id) ORDER BY r.usd DESC LIMIT 50",
      "queryType": "table",
      "timeColumns": [
       "time",

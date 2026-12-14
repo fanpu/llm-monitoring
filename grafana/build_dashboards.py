@@ -4,9 +4,15 @@
 Edit this file and re-run it to change the dashboards. Grafana reloads the JSON within 30 seconds.
 All panels query the SQLite database that llm_monitoring.py writes (see SCHEMA there).
 """
-import json, os
+import json, os, sqlite3, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from llm_monitoring import SCHEMA, CLAUDE
+
+schema_db = sqlite3.connect(":memory:")
+schema_db.executescript(SCHEMA)
+
 DS = {"type": "frser-sqlite-datasource", "uid": "llm-monitoring"}
 # Fixed colours for the time categories, chosen for Grafana's dark theme.
 CATS = [("Model generating", "#338ced"), ("Writing code", "#e76624"), ("Running commands", "#00a888"),
@@ -16,8 +22,20 @@ WORK = "('Model generating','Writing code','Running commands','Reading and other
 
 # Filters shared by every query. $__from and $__to are the dashboard time range in milliseconds.
 T = "ts >= $__from / 1000 AND ts < $__to / 1000"
-F = T + " AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'"
+CLIENT_VAR = "client IN (${client:sqlstring})"
+CLIENT_FILTER = f"session_id IN (SELECT session_id FROM sessions WHERE {CLIENT_VAR})"
+PROJECT_FILTER = "project IN (${project:sqlstring})"
+FT = f"{T} AND {PROJECT_FILTER} AND {CLIENT_FILTER}"
+F = FT + " AND agent LIKE '${agents}'"
 DAY = "CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER)"   # local midnight, epoch seconds
+PROMPT = "(input_tokens + cache_read_tokens + cache_write_tokens)"
+TOKEN_TOTAL = f"({PROMPT} + output_tokens)"
+PRICE_COVERAGE = "count(usd) * 1.0 / count(*)"
+THINKING_SHARE = "sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END)"
+MODEL_SPEED = "sum(CASE WHEN generating_secs > 0 THEN output_tokens END) / sum(generating_secs)"
+CLAUDE_FILTER = f"session_id IN (SELECT session_id FROM sessions WHERE client = '{CLAUDE}')"
+WORK_RATE = (f"(SELECT sum(usd) FROM responses WHERE {F} AND {CLAUDE_FILTER}) / "
+             f"(SELECT sum(secs) / 3600.0 FROM segments WHERE {F} AND category IN {WORK})")
 
 _id = [0]
 
@@ -28,9 +46,12 @@ def q(sql, series=False):
             "queryType": "time series" if series else "table", "timeColumns": ["time", "started", "ended"]}
 
 
-def panel(kind, title, sql, x, y, w, h, series=False, unit=None, desc=None, **options):
-    _id[0] += 1
-    p = {"id": _id[0], "type": kind, "title": title, "datasource": DS, "targets": [q(sql, series)],
+def panel(kind, title, sql, x, y, w, h, series=False, unit=None, desc=None, panel_id=None, **options):
+    # An explicit ID lets a new panel keep existing links stable across generated dashboards.
+    if panel_id is None:
+        _id[0] += 1
+        panel_id = _id[0]
+    p = {"id": panel_id, "type": kind, "title": title, "datasource": DS, "targets": [q(sql, series)],
          "gridPos": {"x": x, "y": y, "w": w, "h": h},
          "fieldConfig": {"defaults": {"custom": {}}, "overrides": []}, "options": options}
     if unit:
@@ -53,9 +74,13 @@ def stat(title, sql, x, y, unit=None, w=4, decimals=None, desc=None):
     return p
 
 
-def bars(title, sql, x, y, w=24, h=9, unit=None, colors=None, desc=None):
+def bars(title, sql, x, y, w=24, h=9, unit=None, colors=None, desc=None, panel_id=None):
     """Stacked daily bars. The query returns (time, <label>, <value>) rows; one series per label."""
-    p = panel("timeseries", title, sql, x, y, w, h, series=True, unit=unit, desc=desc,
+    # The SQLite plugin cannot pivot an empty result. A null sample keeps missing coverage distinct from zero.
+    sql = (f"WITH series AS ({sql}) SELECT time, k, v FROM series "
+           "UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) "
+           "WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time")
+    p = panel("timeseries", title, sql, x, y, w, h, series=True, unit=unit, desc=desc, panel_id=panel_id,
               legend={"displayMode": "list", "placement": "bottom", "calcs": ["sum"]},
               tooltip={"mode": "multi", "sort": "desc"})
     p["fieldConfig"]["defaults"]["custom"] = {"drawStyle": "bars", "fillOpacity": 90, "lineWidth": 0, "barWidthFactor": 0.7,
@@ -63,6 +88,9 @@ def bars(title, sql, x, y, w=24, h=9, unit=None, colors=None, desc=None):
     p["fieldConfig"]["defaults"]["min"] = 0
     # the SQLite plugin names a series "<value column> <label>"; show the label alone
     p["fieldConfig"]["defaults"]["displayName"] = "${__field.labels.k}"
+    if unit == "percentunit":
+        p["fieldConfig"]["defaults"].update({"max": 1, "decimals": 2})
+        p["options"]["legend"]["calcs"] = []
     p["interval"] = "1d"
     for name, hexcolor in (colors or []):
         p["fieldConfig"]["overrides"].append({"matcher": {"id": "byName", "options": name},
@@ -88,12 +116,11 @@ TECH = ("session_id", "from_ms", "to_ms")     # kept for links, hidden from view
 
 
 def columns(sql):
-    """Column names of a query, found by running it against the local database with the variables filled in."""
-    import sqlite3
-    for k, v in {"$__from": "0", "$__to": "0", "${project:sqlstring}": "''", "${agents}": "%", "${category:sqlstring}": "''", "${session}": ""}.items():
+    """Column names of a query against the collector's schema."""
+    for k, v in {"$__from": "0", "$__to": "0", "${client:sqlstring}": "''", "${project:sqlstring}": "''",
+                 "${agents}": "%", "${category:sqlstring}": "''", "${session}": ""}.items():
         sql = sql.replace(k, v)
-    con = sqlite3.connect(os.path.expanduser("~/.cache/llm-monitoring/llm_monitoring.db"))
-    return [d[0] for d in con.execute(f"SELECT * FROM ({sql}) LIMIT 0").description]
+    return [d[0] for d in schema_db.execute(f"SELECT * FROM ({sql}) LIMIT 0").description]
 
 
 def lines(title, sql, x, y, w=24, h=9, unit=None, desc=None):
@@ -144,8 +171,8 @@ def week_grid(title, table_name, value, x, y, unit, w=24, desc=None):
     return p
 
 
-def table(title, sql, x, y, w=24, h=10, units=None, links=None, desc=None, widths=None):
-    p = panel("table", title, sql, x, y, w, h, desc=desc, cellHeight="sm", footer={"show": False})
+def table(title, sql, x, y, w=24, h=10, units=None, links=None, desc=None, widths=None, panel_id=None):
+    p = panel("table", title, sql, x, y, w, h, desc=desc, panel_id=panel_id, cellHeight="sm", footer={"show": False})
     cols = columns(sql)
     p["transformations"] = [{"id": "organize", "options": {"renameByName": {c: pretty(c) for c in cols}}}]
     ov = p["fieldConfig"]["overrides"]
@@ -167,8 +194,11 @@ def table(title, sql, x, y, w=24, h=10, units=None, links=None, desc=None, width
 
 
 def variables(category=False, session=False):
-    v = [{"name": "project", "label": "Project", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
-          "query": "SELECT DISTINCT project FROM sessions ORDER BY 1", "refresh": 2, "current": {"text": "All", "value": "$__all"}},
+    v = [{"name": "client", "label": "Client", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
+          "query": "SELECT DISTINCT client FROM sessions ORDER BY 1", "refresh": 1, "current": {"text": "All", "value": "$__all"}},
+         {"name": "project", "label": "Project", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
+          "query": f"SELECT DISTINCT project FROM sessions WHERE {CLIENT_VAR} ORDER BY 1",
+          "refresh": 2, "current": {"text": "All", "value": "$__all"}},
          {"name": "agents", "label": "Agents", "type": "custom",
           "query": "All agents : %, Main sessions : Main session, Subagents : Subagent%",
           "current": {"text": "All agents", "value": "%"},
@@ -182,8 +212,9 @@ def variables(category=False, session=False):
                   "options": [{"text": n, "value": n, "selected": n in on} for n in names]})
     if session:
         v.append({"name": "session", "label": "Session", "type": "query", "datasource": DS, "refresh": 2,
-                  "query": "SELECT substr(title, 1, 70) || '  (' || strftime('%m-%d %H:%M', started, 'unixepoch', 'localtime') || ')' AS __text, "
-                           "session_id AS __value FROM sessions ORDER BY started DESC"})
+                  "query": "SELECT client || ' / ' || substr(title, 1, 60) || '  (' || "
+                           "strftime('%m-%d %H:%M', started, 'unixepoch', 'localtime') || ')' AS __text, "
+                           f"session_id AS __value FROM sessions WHERE {CLIENT_VAR} ORDER BY started DESC"})
     return v
 
 
@@ -199,54 +230,97 @@ def dashboard(uid, title, panels, **var_flags):
         json.dump(d, fh, indent=1)
 
 
-SPEND_DESC = ("Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. "
-              "On a subscription plan this is not what you were charged.")
+SPEND_DESC = ("Estimated spend at standard API list prices. Responses with no estimate still count in sessions and token totals. "
+              "Subscription charges are separate.")
+COVERAGE_DESC = "Share of recorded responses with an API list-price estimate."
+WORK_RATE_DESC = "Spend per hour for Claude Code, which records the timestamps used to calculate working time."
 SESSION_LINK = ("Open session", "/d/lm-session/session?var-session=${__data.fields.session_id}"
                                 "&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}")
 SESSIONS_SQL = f"""
-  WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE {F} GROUP BY 1),
+  WITH r AS (SELECT session_id, sum(usd) AS usd, sum({TOKEN_TOTAL}) AS tokens, count(*) AS n, {PRICE_COVERAGE} AS price_coverage
+             FROM responses WHERE {F} GROUP BY 1),
        w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1)
-  SELECT s.started, s.title AS session, s.project, r.usd AS spend, coalesce(w.secs, 0) / 3600.0 AS working_time, r.out AS output_tokens,
-         r.n AS responses, s.subagents, s.session_id,
+  SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage,
+         w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id,
          CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms
-  FROM r JOIN sessions s USING (session_id) LEFT JOIN w USING (session_id) ORDER BY r.usd DESC LIMIT %d"""
+  FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id)
+  WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND {CLIENT_VAR} AND {PROJECT_FILTER}
+    AND ('${{agents}}' IN ('%', 'Main session') OR r.session_id IS NOT NULL)
+  ORDER BY r.usd DESC, s.started DESC"""
 
 
 def sessions_table(title, y, limit, h=10):
-    return table(title, SESSIONS_SQL % limit, 0, y, h=h, units={"spend": "currencyUSD", "working_time": "hours", "output_tokens": "short"},
-                      links={"session": SESSION_LINK}, widths={"started": 150, "project": 190, "spend": 80, "working_time": 110, "output_tokens": 110,
-                                                               "responses": 90, "subagents": 90})
+    return table(title, f"{SESSIONS_SQL} LIMIT {limit}", 0, y, h=h,
+                 units={"spend": "currencyUSD", "price_coverage": "percentunit", "working_time": "hours", "tokens": "short"},
+                 links={"session": SESSION_LINK}, widths={"started": 150, "client": 135, "project": 160, "spend": 80,
+                                                          "price_coverage": 110, "working_time": 110, "tokens": 100})
+
+
+MISS_DESC = ("A likely miss reads less than half the previous prompt and processes at least half again as "
+             "cache writes (Claude Code) or fresh input (Codex and Gemini via Antigravity). First requests, model "
+             "changes and requests after compaction are excluded. Extra cost estimates the difference from cached "
+             "reads for priced misses only. It is already included in spend. The logs cannot establish the cause.")
+# Show zero for no misses, but leave cost unknown if all misses lack a price.
+MISS_COST = ("CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 "
+             "ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END")
+
+
+def cache_summary(y, panel_id):
+    return table("Cache reuse and estimated misses by client", f"""
+        SELECT client, sum(cache_read_tokens) * 1.0 / sum({PROMPT}) AS cached_input,
+               sum(cache_event = 'miss') AS misses,
+               count(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) AS priced_misses,
+               {MISS_COST} AS extra_cost, ({MISS_COST}) / sum(usd) AS share_of_spend,
+               sum(CASE WHEN cache_event = 'compaction' THEN cache_read_tokens END) * 1.0 /
+                   sum(CASE WHEN cache_event = 'compaction' THEN {PROMPT} END) AS cached_after_compaction
+        FROM (SELECT * FROM responses WHERE {F}) JOIN sessions USING (session_id)
+        GROUP BY client ORDER BY extra_cost DESC""", 0, y, h=5, panel_id=panel_id,
+        units={"cached_input": "percentunit", "extra_cost": "currencyUSD", "share_of_spend": "percentunit",
+               "cached_after_compaction": "percentunit"},
+        widths={"client": 162, "misses": 90, "cached_after_compaction": 205},
+        desc=MISS_DESC + " Share of spend uses each client's own priced spend. Cached after compaction measures "
+             "the share of input read from cache on the first response after each recorded compaction.")
 
 
 # ------------------------------------------------------------------ Spend
 TYPES = [("Cache reads", "usd_cache_read"), ("Cache writes, 5 min", "usd_cache_write_5m"), ("Cache writes, 1 hour", "usd_cache_write_1h"),
-         ("Output, visible", "usd_output_visible"), ("Output, thinking", "usd_output_thinking"), ("Uncached input", "usd_input"),
+         ("Output, visible", "usd_output_visible"), ("Output, thinking", "usd_output_thinking"), ("Output, no breakdown", "usd_output_unsplit"),
+         ("Uncached input", "usd_input"),
          ("Web searches", "usd_web_search")]
-type_day = " UNION ALL ".join(f"SELECT {DAY} AS time, '{n}' AS k, sum({c}) AS v FROM responses WHERE {F} GROUP BY 1" for n, c in TYPES)
+# Sum all categories in one pass. Keep the first partial day inside Grafana's visible range.
+type_sums = ", ".join(f"sum({c}) AS {c}" for _, c in TYPES)
+type_day = (f"WITH daily AS (SELECT max({DAY}, $__from / 1000) AS time, {type_sums} FROM responses WHERE {F} GROUP BY 1) "
+            + " UNION ALL ".join(f"SELECT time, '{n}' AS k, {c} AS v FROM daily" for n, c in TYPES))
 type_tot = " UNION ALL ".join(f"SELECT '{n}' AS k, sum({c}) AS v FROM responses WHERE {F}" for n, c in TYPES)
 dashboard("lm-spend", "Spend", [
     stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
-    stat("Per API response", f"SELECT sum(usd) / count(*) FROM responses WHERE {F}", 4, 0, "currencyUSD", decimals=3),
+    stat("Per priced response", f"SELECT avg(usd) FROM responses WHERE {F}", 4, 0, "currencyUSD", decimals=3),
     stat("API responses", f"SELECT count(*) FROM responses WHERE {F}", 8, 0, "short"),
     stat("Prompt cache share of spend", f"SELECT sum(usd_cache_read + usd_cache_write_5m + usd_cache_write_1h) / sum(usd) FROM responses WHERE {F}", 12, 0, "percentunit", decimals=0),
-    stat("Output share of spend", f"SELECT sum(usd_output_visible + usd_output_thinking) / sum(usd) FROM responses WHERE {F}", 16, 0, "percentunit", decimals=0),
-    stat("Prompt size per response", f"SELECT sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) FROM responses WHERE {F}", 20, 0, "short",
-         desc="Average input tokens per API response, cached or not. Larger prompts cost more on every turn."),
-    bars("Spend by day, by model", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 4, 12, unit="currencyUSD"),
-    bars("Spend by day, by token type", f"SELECT time, k, v FROM ({type_day}) WHERE v > 0 ORDER BY 1", 12, 4, 12, unit="currencyUSD"),
-    bars("Spend by day, by agent", f"SELECT {DAY} AS time, agent AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 13, 12, unit="currencyUSD"),
-    bars("Spend by day, by project", f"SELECT {DAY} AS time, project AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 12, 13, 12, unit="currencyUSD"),
-    ranked("Spend by token type", f"SELECT k, v FROM ({type_tot}) WHERE v > 0 ORDER BY 2 DESC", 0, 22, 8, unit="currencyUSD"),
-    ranked("Spend by model", f"SELECT model AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1 ORDER BY 2 DESC", 8, 22, 8, unit="currencyUSD"),
-    ranked("Spend by activity", f"SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 16, 22, 8, unit="currencyUSD",
+    stat("Output share of spend", f"SELECT sum(coalesce(usd_output_visible, 0) + coalesce(usd_output_thinking, 0) + coalesce(usd_output_unsplit, 0)) / sum(usd) FROM responses WHERE {F}", 16, 0, "percentunit", decimals=0),
+    stat("Price coverage", f"SELECT {PRICE_COVERAGE} FROM responses WHERE {F}", 20, 0, "percentunit", decimals=0, desc=COVERAGE_DESC),
+    bars("Spend by day, by model", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE {F} AND usd IS NOT NULL GROUP BY 1, 2 ORDER BY 1", 0, 6, 12, unit="currencyUSD"),
+    bars("Spend by day, by token type", f"SELECT time, k, v FROM ({type_day}) WHERE v > 0 ORDER BY 1", 12, 6, 12, unit="currencyUSD"),
+    bars("Spend by day, by agent", f"SELECT {DAY} AS time, agent AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 15, 12, unit="currencyUSD"),
+    bars("Spend by day, by project", f"SELECT {DAY} AS time, project AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 12, 15, 12, unit="currencyUSD"),
+    ranked("Spend by token type", f"SELECT k, v FROM ({type_tot}) WHERE v > 0 ORDER BY 2 DESC", 0, 24, 8, unit="currencyUSD"),
+    bars("Daily spend share by token type",
+         f"SELECT time, k, 1.0 * v / sum(v) OVER (PARTITION BY time) AS v FROM ({type_day}) WHERE v > 0 ORDER BY time",
+         8, 24, 16, unit="percentunit", panel_id=15,
+         desc="Each bar divides one day’s filtered spend by token type. Days with no spend are blank."),
+    cache_summary(33, panel_id=16),
+    ranked("Spend by model", f"SELECT model AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1 ORDER BY 2 DESC", 0, 38, 12, unit="currencyUSD"),
+    ranked("Spend by activity", f"SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE {F} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 12, 38, 12, unit="currencyUSD",
            desc="Spend of the API responses that called each tool. A response that called several tools is shared equally between them. "
                 "Most of a response's cost is re-reading the conversation so far."),
     table("By model", f"""SELECT model, count(*) AS responses, sum(input_tokens + cache_read_tokens + cache_write_tokens) * 1.0 / count(*) AS prompt_per_response,
             sum(input_tokens) AS uncached_input, sum(cache_write_tokens) AS cache_writes, sum(cache_read_tokens) AS cache_reads,
-            sum(output_tokens) AS output, sum(thinking_tokens) AS thinking, sum(usd) AS spend, sum(usd) / count(*) AS spend_per_response
-            FROM responses WHERE {F} GROUP BY 1 ORDER BY spend DESC""", 0, 31, h=7,
+            sum(output_tokens) AS output, sum(thinking_tokens) AS thinking, sum(usd) AS spend, {PRICE_COVERAGE} AS price_coverage,
+            avg(usd) AS spend_per_priced_response
+            FROM responses WHERE {F} GROUP BY 1 ORDER BY spend DESC""", 0, 47, h=7,
           units={"responses": "short", "prompt_per_response": "short", "uncached_input": "short", "cache_writes": "short", "cache_reads": "short",
-                 "output": "short", "thinking": "short", "spend": "currencyUSD", "spend_per_response": "currencyUSD"}),
+                 "output": "short", "thinking": "short", "spend": "currencyUSD", "price_coverage": "percentunit",
+                 "spend_per_priced_response": "currencyUSD"}),
 ])
 
 # ------------------------------------------------------------------ Time
@@ -257,8 +331,7 @@ dashboard("lm-time", "Time", [
     stat("Model generating", f"SELECT sum(secs) FROM segments WHERE {F} AND category = 'Model generating'", 8, 0, "hours"),
     stat("Running commands", f"SELECT sum(secs) FROM segments WHERE {F} AND category = 'Running commands'", 12, 0, "hours"),
     stat("Waiting for you", f"SELECT sum(secs) FROM segments WHERE {F} AND category = 'Waiting for you'", 16, 0, "hours"),
-    stat("Spend per working hour", f"SELECT (SELECT sum(usd) FROM responses WHERE {F}) / (SELECT sum(secs) / 3600.0 FROM segments WHERE {F} AND category IN {WORK})",
-         20, 0, "currencyUSD"),
+    stat("Spend per working hour", f"SELECT {WORK_RATE}", 20, 0, "currencyUSD", desc=WORK_RATE_DESC),
     bars("Time by day", f"SELECT {DAY} AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE {FC} GROUP BY 1, 2 ORDER BY 1", 0, 4, unit="suffix: h", colors=CATS),
     table("Where the time went", f"""SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE {FC}) AS share
             FROM segments WHERE {FC} GROUP BY 1, 2 ORDER BY 3 DESC""", 0, 13, 24, 12, units={"duration": "hours", "share": "percentunit"}),
@@ -275,14 +348,15 @@ dashboard("lm-time", "Time", [
 dashboard("lm-tools", "Tools", [
     stat("Tool calls", f"SELECT count(*) FROM tool_calls WHERE {F}", 0, 0, "short", w=6),
     stat("Time in tool calls", f"SELECT sum(secs) FROM tool_calls WHERE {F}", 6, 0, "hours", w=6),
-    stat("Spend on tool-calling responses", f"SELECT sum(usd) FROM response_tools WHERE {F} AND tool != 'Reply with no tool call'", 12, 0, "currencyUSD", w=6),
+    stat("Spend on tool-calling responses", f"SELECT sum(usd) FROM response_tools WHERE {F} AND tool NOT IN ('Reply with no tool call', 'Tool attribution unavailable')", 12, 0, "currencyUSD", w=6),
     stat("Spend on replies with no tool call", f"SELECT sum(usd) FROM response_tools WHERE {F} AND tool = 'Reply with no tool call'", 18, 0, "currencyUSD", w=6),
     table("Tools", f"""
         WITH c AS (SELECT tool, count(*) AS calls, sum(secs) AS secs, max(secs) AS longest FROM tool_calls WHERE {F} GROUP BY 1),
-             r AS (SELECT tool, sum(usd) AS usd, sum(responses) AS responses FROM response_tools WHERE {F} GROUP BY 1)
-        SELECT r.tool, coalesce(c.calls, 0) AS calls, coalesce(c.secs, 0) / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest,
+             r AS (SELECT tool, sum(usd) AS usd FROM response_tools WHERE {F} GROUP BY 1),
+             names AS (SELECT tool FROM c UNION SELECT tool FROM r)
+        SELECT names.tool, c.calls, c.secs / 3600.0 AS time_running, c.secs / c.calls AS mean, c.longest,
                r.usd AS spend_of_responses_that_called_it, r.usd / (SELECT sum(usd) FROM responses WHERE {F}) AS share_of_spend
-        FROM r LEFT JOIN c USING (tool) ORDER BY r.usd DESC""", 0, 4, h=18,
+        FROM names LEFT JOIN r USING (tool) LEFT JOIN c USING (tool) ORDER BY r.usd DESC, c.calls DESC""", 0, 4, h=18,
           units={"calls": "short", "time_running": "hours", "mean": "s", "longest": "s",
                  "spend_of_responses_that_called_it": "currencyUSD", "share_of_spend": "percentunit"}),
     bars("Tool calls by day", f"SELECT {DAY} AS time, tool AS k, count(*) AS v FROM tool_calls WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 22, unit="short"),
@@ -294,7 +368,7 @@ dashboard("lm-sessions", "Sessions", [sessions_table("Sessions in this time rang
 # ------------------------------------------------------------------ One session
 S = "session_id = '${session}'"
 timeline = panel("state-timeline", "Timeline", f"SELECT ts AS time, category AS main FROM segments WHERE {S} AND agent = 'Main session' ORDER BY ts",
-                 0, 4, 24, 6, mergeValues=True, showValue="never", rowHeight=0.8, legend={"displayMode": "list", "placement": "bottom"},
+                 0, 6, 24, 4, mergeValues=True, showValue="never", rowHeight=0.8, legend={"displayMode": "list", "placement": "bottom"},
                  tooltip={"mode": "single"})
 timeline["fieldConfig"]["defaults"]["custom"] = {"fillOpacity": 90, "lineWidth": 0}
 timeline["fieldConfig"]["defaults"]["displayName"] = "Main"
@@ -303,26 +377,26 @@ dashboard("lm-session", "Session", [
     stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {S}", 0, 0, "currencyUSD", desc=SPEND_DESC),
     stat("Working time, all agents", f"SELECT sum(secs) FROM segments WHERE {S} AND category IN {WORK}", 4, 0, "hours"),
     stat("Waiting for you", f"SELECT sum(secs) FROM segments WHERE {S} AND category = 'Waiting for you'", 8, 0, "hours"),
-    stat("Output tokens", f"SELECT sum(output_tokens) FROM responses WHERE {S}", 12, 0, "short"),
+    stat("Total tokens", f"SELECT sum({TOKEN_TOTAL}) FROM responses WHERE {S}", 12, 0, "short"),
     stat("API responses", f"SELECT count(*) FROM responses WHERE {S}", 16, 0, "short"),
     stat("Subagents", f"SELECT subagents FROM sessions WHERE {S}", 20, 0),
     timeline,
+    table("Models in this session", f"SELECT model, count(*) AS responses, sum({TOKEN_TOTAL}) AS tokens, sum(usd) AS spend, "
+          f"{PRICE_COVERAGE} AS price_coverage FROM responses WHERE {S} GROUP BY model ORDER BY tokens DESC", 0, 20, h=6,
+          units={"responses": "short", "tokens": "short", "spend": "currencyUSD", "price_coverage": "percentunit"}),
     lines("Prompt size per response, main session", f"SELECT ts AS time, 'Prompt tokens' AS k, input_tokens + cache_read_tokens + cache_write_tokens AS v "
-          f"FROM responses WHERE {S} AND agent = 'Main session' ORDER BY ts", 0, 20, h=7, unit="short",
-          desc="Input tokens sent with each API response, cached or not. A drop marks a compaction."),
-    table("Time by category", f"SELECT agent, category, detail, sum(secs) / 3600.0 AS duration FROM segments WHERE {S} GROUP BY 1, 2, 3 ORDER BY 4 DESC", 0, 20, 24, 10,
+          f"FROM responses WHERE {S} AND agent = 'Main session' ORDER BY ts", 0, 26, h=7, unit="short",
+          desc="All input tokens sent with each response, including cached input."),
+    table("Time by category", f"SELECT agent, category, detail, sum(secs) / 3600.0 AS duration FROM segments WHERE {S} GROUP BY 1, 2, 3 ORDER BY 4 DESC", 0, 33, 24, 10,
           units={"duration": "hours"}),
     ranked("Spend by agent", f"SELECT agent AS k, sum(usd) AS v FROM responses WHERE {S} GROUP BY 1 ORDER BY 2 DESC", 0, 10, 12, 10, unit="currencyUSD"),
     ranked("Spend by activity", f"SELECT tool AS k, sum(usd) AS v FROM response_tools WHERE {S} GROUP BY 1 ORDER BY 2 DESC LIMIT 12", 12, 10, 12, 10, unit="currencyUSD"),
-    table("Slowest tool calls", f"SELECT ts AS time, secs AS duration, agent, tool, input FROM tool_calls WHERE {S} ORDER BY secs DESC LIMIT 40", 0, 30, h=10,
+    table("Slowest tool calls", f"SELECT ts AS time, secs AS duration, agent, tool, input FROM tool_calls WHERE {S} ORDER BY secs DESC LIMIT 40", 0, 43, h=10,
           units={"duration": "s"}, widths={"time": 150, "duration": 100, "agent": 190, "tool": 130}),
 ], session=True)
 
 # Joins a row that has session_id to its session, to build the "Open session" link.
 SLINK = "CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms"
-FT = T + " AND project IN (${project:sqlstring})"                      # for tables with no agent column
-
-
 def qual(alias, cond=None):
     """The shared filter with its column names qualified, for queries that join two tables."""
     c = cond or F
@@ -357,35 +431,33 @@ dashboard("lm-subagents", "Subagents", [
 ])
 
 # ------------------------------------------------------------------ Cache
-MISS_DESC = ("A cache miss is a response that wrote most of the previous prompt to the cache again and read little of it, "
-             "which happens when the cached conversation has expired. The cost shown is what those tokens cost as a cache "
-             "write beyond what they would have cost as a cache read.")
 GAP3 = "CASE WHEN gap_secs < 300 THEN 'Under 5 min' WHEN gap_secs < 3600 THEN '5 to 60 min' ELSE 'Over 1 hour' END"
 GAP6 = ("CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' "
         "WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END")
 dashboard("lm-cache", "Cache", [
-    stat("Spend on cache writes", f"SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
-    stat("Extra paid for cache misses", f"SELECT sum(usd_cache_miss) FROM responses WHERE {F}", 4, 0, "currencyUSD", desc=MISS_DESC),
-    stat("Cache misses", f"SELECT count(*) FROM responses WHERE {F} AND cache_event = 'miss'", 8, 0, "short", desc=MISS_DESC),
+    stat("Cache writes (Claude Code)", f"SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE {F} AND {CLAUDE_FILTER}", 0, 0, "currencyUSD", desc="Only Claude Code logs priced writes separately. Codex and Gemini misses can appear in uncached input."),
+    stat("Estimated cache miss cost", f"SELECT {MISS_COST} FROM responses WHERE {F}", 4, 0, "currencyUSD", desc=MISS_DESC),
+    stat("Estimated cache misses", f"SELECT sum(cache_event = 'miss') FROM responses WHERE {F}", 8, 0, "short", desc=MISS_DESC),
     stat("Spend on cache reads", f"SELECT sum(usd_cache_read) FROM responses WHERE {F}", 12, 0, "currencyUSD"),
-    stat("First write of new runs", f"SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE {F} AND cache_event = 'start'", 16, 0, "currencyUSD",
-         desc="Cache writes on the first response of each session and subagent run. Every run pays this once."),
+    stat("First writes (Claude Code)", f"SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE {F} AND cache_event = 'start' AND {CLAUDE_FILTER}", 16, 0, "currencyUSD",
+         desc="Cache writes on the first response of each Claude Code session and subagent run."),
     stat("Input read from cache", f"SELECT sum(cache_read_tokens) * 1.0 / sum(input_tokens + cache_read_tokens + cache_write_tokens) FROM responses WHERE {F}", 20, 0, "percentunit", decimals=0),
-    bars("Extra paid for cache misses, by time since the previous response", f"SELECT {DAY} AS time, {GAP3} AS k, sum(usd_cache_miss) AS v FROM responses WHERE {F} AND cache_event = 'miss' GROUP BY 1, 2 ORDER BY 1",
-         0, 6, unit="currencyUSD", desc=MISS_DESC),
+    cache_summary(6, panel_id=67),
+    bars("Estimated miss cost by time since the previous response", f"SELECT max({DAY}, $__from / 1000) AS time, {GAP3} AS k, sum(usd_cache_miss) AS v FROM responses WHERE {F} AND cache_event = 'miss' GROUP BY 1, 2 ORDER BY 1",
+         0, 11, unit="currencyUSD", desc=MISS_DESC),
     ranked("Miss cost by time since the previous response", f"SELECT substr({GAP6}, 4) AS k, sum(usd_cache_miss) AS v FROM responses WHERE {F} AND cache_event = 'miss' GROUP BY {GAP6} ORDER BY {GAP6}",
-           0, 15, unit="currencyUSD", desc=MISS_DESC),
-    ranked("Miss cost by agent", f"SELECT agent AS k, sum(usd_cache_miss) AS v FROM responses WHERE {F} AND cache_event = 'miss' GROUP BY 1 ORDER BY 2 DESC", 12, 15, unit="currencyUSD"),
-    table("Sessions that paid most for cache misses", f"""
-        SELECT s.started, s.title AS session, s.project, count(*) AS misses, sum(r.usd_cache_miss) AS extra_paid, sum(r.rewritten_tokens) AS tokens_rewritten,
+           0, 20, unit="currencyUSD", desc=MISS_DESC),
+    ranked("Miss cost by agent", f"SELECT agent AS k, sum(usd_cache_miss) AS v FROM responses WHERE {F} AND cache_event = 'miss' GROUP BY 1 ORDER BY 2 DESC", 12, 20, unit="currencyUSD"),
+    table("Sessions with the highest estimated miss cost", f"""
+        SELECT s.started, s.title AS session, s.client, s.project, count(*) AS misses, sum(r.usd_cache_miss) AS extra_cost, sum(r.rewritten_tokens) AS missed_tokens,
                s.session_id, {SLINK}
-        FROM responses r JOIN sessions s USING (session_id) WHERE {qual('r')} AND r.cache_event = 'miss' GROUP BY s.session_id ORDER BY 5 DESC LIMIT 50""", 0, 24, h=11,
-          units={"extra_paid": "currencyUSD", "tokens_rewritten": "short"}, links={"session": SESSION_LINK}, widths={"started": 150, "project": 180}),
-    table("Largest single misses", f"""
-        SELECT r.ts AS time, s.title AS session, r.agent, r.gap_secs AS since_previous_response, r.rewritten_tokens AS tokens_rewritten, r.usd_cache_miss AS extra_paid,
+        FROM responses r JOIN sessions s USING (session_id) WHERE {qual('r')} AND r.cache_event = 'miss' GROUP BY s.session_id ORDER BY extra_cost DESC LIMIT 50""", 0, 29, h=11,
+          units={"extra_cost": "currencyUSD", "missed_tokens": "short"}, links={"session": SESSION_LINK}, widths={"started": 150, "project": 180}),
+    table("Largest estimated cache misses", f"""
+        SELECT r.ts AS time, s.title AS session, s.client, r.agent, r.gap_secs AS since_previous_response, r.rewritten_tokens AS missed_tokens, r.usd_cache_miss AS extra_cost,
                s.session_id, {SLINK}
-        FROM responses r JOIN sessions s USING (session_id) WHERE {qual('r')} AND r.cache_event = 'miss' ORDER BY r.usd_cache_miss DESC LIMIT 50""", 0, 35, h=11,
-          units={"since_previous_response": "s", "tokens_rewritten": "short", "extra_paid": "currencyUSD"}, links={"session": SESSION_LINK},
+        FROM responses r JOIN sessions s USING (session_id) WHERE {qual('r')} AND r.cache_event = 'miss' ORDER BY r.usd_cache_miss DESC LIMIT 50""", 0, 40, h=11,
+          units={"since_previous_response": "s", "missed_tokens": "short", "extra_cost": "currencyUSD"}, links={"session": SESSION_LINK},
           widths={"time": 150, "agent": 190}),
 ])
 
@@ -435,7 +507,7 @@ dashboard("lm-activity", "Activity", [
 ])
 
 # ------------------------------------------------------------------ Commands
-FB = F + " AND tool = 'Bash'"
+FB = F + " AND tool IN ('Bash', 'Shell command')"
 TOP_PROG = f"(SELECT program FROM tool_calls WHERE {FB} GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 8)"
 dashboard("lm-commands", "Commands", [
     stat("Shell commands run", f"SELECT count(*) FROM tool_calls WHERE {FB}", 0, 0, "short"),
@@ -455,7 +527,6 @@ dashboard("lm-commands", "Commands", [
 ])
 
 # ------------------------------------------------------------------ Context
-PROMPT = "(input_tokens + cache_read_tokens + cache_write_tokens)"
 SIZE = (f"CASE WHEN {PROMPT} < 50000 THEN '1. under 50k' WHEN {PROMPT} < 100000 THEN '2. 50k to 100k' WHEN {PROMPT} < 200000 THEN '3. 100k to 200k' "
         f"WHEN {PROMPT} < 400000 THEN '4. 200k to 400k' ELSE '5. over 400k' END")
 FE = F + " AND kind = 'Compaction'"
@@ -493,22 +564,25 @@ dashboard("lm-models", "Models", [
     stat("Wait before output starts", f"SELECT avg(start_wait_secs) FROM responses WHERE {FG}", 4, 0, "s", decimals=1, desc=SPEED_DESC),
     stat("Seconds generating per response", f"SELECT avg(generating_secs) FROM responses WHERE {FG}", 8, 0, "s", decimals=1),
     stat("Output tokens per response", f"SELECT sum(output_tokens) * 1.0 / count(*) FROM responses WHERE {F}", 12, 0, "short"),
-    stat("Thinking share of output", f"SELECT sum(thinking_tokens) * 1.0 / sum(output_tokens) FROM responses WHERE {F}", 16, 0, "percentunit", decimals=0),
+    stat("Thinking share of output", f"SELECT {THINKING_SHARE} FROM responses WHERE {F}", 16, 0, "percentunit", decimals=0,
+         desc="Uses responses whose logs include a thinking-token count."),
     stat("Responses", f"SELECT count(*) FROM responses WHERE {F}", 20, 0, "short"),
     lines("Output tokens per second, by model", f"SELECT {DAY} AS time, model AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE {FG} GROUP BY 1, 2 ORDER BY 1", 0, 6, 12, unit="short", desc=SPEED_DESC),
     lines("Wait before output starts, by model", f"SELECT {DAY} AS time, model AS k, avg(start_wait_secs) AS v FROM responses WHERE {FG} GROUP BY 1, 2 ORDER BY 1", 12, 6, 12, unit="s", desc=SPEED_DESC),
     columns_chart("Output tokens per second by hour of day", f"SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE {FG} GROUP BY 1 ORDER BY 1", 0, 15, unit="short"),
     columns_chart("Wait before output starts by hour of day", f"SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, avg(start_wait_secs) AS v FROM responses WHERE {FG} GROUP BY 1 ORDER BY 1", 12, 15, unit="s"),
     table("By model and effort", f"""SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend,
-            sum(output_tokens) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output, avg(generating_secs) AS generating,
-            sum(output_tokens) * 1.0 / count(*) AS output_per_response, sum(thinking_tokens) * 1.0 / sum(output_tokens) AS thinking_share,
-            sum(usd) / count(*) AS spend_per_response
+            sum({TOKEN_TOTAL}) AS tokens, {MODEL_SPEED} AS tokens_per_second, avg(start_wait_secs) AS wait_before_output, avg(generating_secs) AS generating,
+            sum(output_tokens) * 1.0 / count(*) AS output_per_response, {THINKING_SHARE} AS thinking_share,
+            avg(usd) AS spend_per_priced_response
             FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY spend DESC""", 0, 23, h=9,
-          units={"responses": "short", "spend": "currencyUSD", "tokens_per_second": "short", "wait_before_output": "s", "generating": "s",
-                 "output_per_response": "short", "thinking_share": "percentunit", "spend_per_response": "currencyUSD"}),
+          units={"responses": "short", "tokens": "short", "spend": "currencyUSD", "tokens_per_second": "short", "wait_before_output": "s", "generating": "s",
+                 "output_per_response": "short", "thinking_share": "percentunit", "spend_per_priced_response": "currencyUSD"}),
     bars("Spend by day, by effort level", f"SELECT {DAY} AS time, coalesce(effort, 'not recorded') AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 32, 12, unit="currencyUSD"),
     bars("Thinking and visible output tokens by day", f"SELECT time, k, v FROM (SELECT {DAY} AS time, 'Thinking' AS k, sum(thinking_tokens) AS v FROM responses WHERE {F} GROUP BY 1 "
-         f"UNION ALL SELECT {DAY}, 'Visible', sum(output_tokens - thinking_tokens) FROM responses WHERE {F} GROUP BY 1) ORDER BY 1", 12, 32, 12, unit="short"),
+         f"UNION ALL SELECT {DAY}, 'Visible', sum(output_tokens - thinking_tokens) FROM responses WHERE {F} GROUP BY 1 "
+         f"UNION ALL SELECT {DAY}, 'No breakdown', sum(output_tokens) FROM responses WHERE {F} AND thinking_tokens IS NULL GROUP BY 1) "
+         "WHERE v IS NOT NULL ORDER BY 1", 12, 32, 12, unit="short"),
 ])
 
 # ------------------------------------------------------------------ Errors
@@ -535,12 +609,13 @@ dashboard("lm-errors", "Errors", [
 
 # ------------------------------------------------------------------ Budget
 # These panels follow the calendar, not the dashboard's time range.
-FP = "project IN (${project:sqlstring}) AND agent LIKE '${agents}'"
+FP = f"{PROJECT_FILTER} AND {CLIENT_FILTER} AND agent LIKE '${{agents}}'"
 M0 = "CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)"                 # start of this month, local time
 M1 = "CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER)"    # start of next month
 ML = "CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER)"    # start of last month
 NOW = "CAST(strftime('%s', 'now') AS INTEGER)"
-MTD = f"(SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= {M0} AND {FP})"
+PERIOD_SPEND = "CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END"
+MTD = f"(SELECT {PERIOD_SPEND} FROM responses WHERE ts >= {M0} AND {FP})"
 WEEK = "CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER)"   # the Monday of the week
 MONTH = "CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER)"
 
@@ -557,19 +632,20 @@ dashboard("lm-budget", "Budget", [
     stat("Per day this month", f"SELECT {MTD} / (({NOW} - {M0}) / 86400.0)", 4, 0, "currencyUSD"),
     stat("Month total at this daily rate", f"SELECT {MTD} / (({NOW} - {M0}) / 86400.0) * (({M1} - {M0}) / 86400.0)", 8, 0, "currencyUSD",
          desc="This month's spend per day so far, multiplied by the number of days in the month. Arithmetic, not a forecast."),
-    stat("Last month", f"SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= {ML} AND ts < {M0} AND {FP}", 12, 0, "currencyUSD"),
-    stat("Last 7 days", f"SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= {NOW} - 7 * 86400 AND {FP}", 16, 0, "currencyUSD"),
-    stat("The 7 days before that", f"SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= {NOW} - 14 * 86400 AND ts < {NOW} - 7 * 86400 AND {FP}", 20, 0, "currencyUSD"),
+    stat("Last month", f"SELECT {PERIOD_SPEND} FROM responses WHERE ts >= {ML} AND ts < {M0} AND {FP}", 12, 0, "currencyUSD"),
+    stat("Last 7 days", f"SELECT {PERIOD_SPEND} FROM responses WHERE ts >= {NOW} - 7 * 86400 AND {FP}", 16, 0, "currencyUSD"),
+    stat("The 7 days before that", f"SELECT {PERIOD_SPEND} FROM responses WHERE ts >= {NOW} - 14 * 86400 AND ts < {NOW} - 7 * 86400 AND {FP}", 20, 0, "currencyUSD"),
     pinned(lines("Spend this month, running total", f"SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM "
                  f"(SELECT {DAY} AS time, sum(usd) AS v FROM responses WHERE ts >= {M0} AND {FP} GROUP BY 1) ORDER BY 1", 0, 6, 12, unit="currencyUSD"), "32d"),
     pinned(bars("Spend by day this month", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= {M0} AND {FP} GROUP BY 1, 2 ORDER BY 1", 12, 6, 12, unit="currencyUSD"), "32d"),
     pinned(bars("Spend by week, last 12 weeks", f"SELECT {WEEK} AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= {NOW} - 84 * 86400 AND {FP} GROUP BY 1, 2 ORDER BY 1", 0, 15, 12, unit="currencyUSD"), "91d"),
     pinned(bars("Spend by month, by project", f"SELECT {MONTH} AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= {NOW} - 366 * 86400 AND {FP} GROUP BY 1, 2 ORDER BY 1", 12, 15, 12, unit="currencyUSD"), "370d"),
     table("By month", f"""SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions,
-            sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens,
+            sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, {PRICE_COVERAGE} AS price_coverage,
             sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share
             FROM responses WHERE {FP} GROUP BY 1 ORDER BY 1 DESC""", 0, 24, h=8,
-          units={"spend": "currencyUSD", "spend_per_session": "currencyUSD", "output_tokens": "short", "subagent_share": "percentunit"}),
+          units={"spend": "currencyUSD", "spend_per_session": "currencyUSD", "output_tokens": "short",
+                 "price_coverage": "percentunit", "subagent_share": "percentunit"}),
 ])
 # ------------------------------------------------------------------ Overview
 # The page to look at first: the main numbers and charts from every other dashboard, most important first.
@@ -582,25 +658,26 @@ def section(title, y):
 
 dashboard("lm-overview", "Overview", [
     stat("Spend, API list price", f"SELECT sum(usd) FROM responses WHERE {F}", 0, 0, "currencyUSD", desc=SPEND_DESC),
-    stat("Spend per working hour", f"SELECT (SELECT sum(usd) FROM responses WHERE {F}) / (SELECT sum(secs) / 3600.0 FROM segments WHERE {F} AND category IN {WORK})",
-         4, 0, "currencyUSD"),
-    stat("Extra paid for cache misses", f"SELECT sum(usd_cache_miss) FROM responses WHERE {F}", 8, 0, "currencyUSD", desc=MISS_DESC),
+    stat("Price coverage", f"SELECT {PRICE_COVERAGE} FROM responses WHERE {F}", 4, 0, "percentunit", decimals=0, desc=COVERAGE_DESC),
+    stat("Total tokens", f"SELECT sum({TOKEN_TOTAL}) FROM responses WHERE {F}", 8, 0, "short"),
     stat("Working time", f"SELECT sum(secs) FROM segments WHERE {F} AND category IN {WORK}", 12, 0, "hours",
          desc="Time the model was generating or a tool was running. Excludes waiting and sleep."),
     stat("Agents working at once, average", f"SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE {F} AND category IN {WORK} GROUP BY {HOUR})",
          16, 0, decimals=1, desc="Agent-hours of working time per hour, averaged over the hours in which any agent worked."),
-    stat("Sessions", f"SELECT count(DISTINCT session_id) FROM responses WHERE {F}", 20, 0),
-    stat("Subagent share of spend", f"SELECT sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) FROM responses WHERE {F}", 24, 0, "percentunit", decimals=0),
+    stat("Sessions with usage", f"SELECT count(DISTINCT session_id) FROM responses WHERE {F}", 20, 0),
+    stat("Estimated cache miss cost", f"SELECT {MISS_COST} FROM responses WHERE {F}", 24, 0, "currencyUSD", desc=MISS_DESC),
     stat("Average wait for your reply", f"SELECT avg(response_secs) FROM turns WHERE {FT}", 28, 0, "s", decimals=0,
          desc="Time a finished turn sat waiting for your next message, not counting time the Mac was asleep."),
     stat("Tool failure rate", f"SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE {F}", 32, 0, "percentunit", decimals=1),
 
-    section("Spend and work by day", 9),
-    bars("Spend by day, by model", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1", 0, 10, 12, unit="currencyUSD", desc=SPEND_DESC),
+    section("Usage, spend and work by day", 9),
+    bars("Spend by day, by model", f"SELECT {DAY} AS time, model AS k, sum(usd) AS v FROM responses WHERE {F} AND usd IS NOT NULL GROUP BY 1, 2 ORDER BY 1", 0, 10, 12, unit="currencyUSD", desc=SPEND_DESC),
+    bars("Tokens by day, by model", f"SELECT {DAY} AS time, model AS k, sum({TOKEN_TOTAL}) AS v FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY 1",
+         12, 10, 12, unit="short"),
     bars("Working time by day", f"SELECT {DAY} AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1, 2 ORDER BY 1",
-         12, 10, 12, unit="suffix: h", colors=CATS),
+         0, 19, 12, h=8, unit="suffix: h", colors=CATS),
     bars("Agents working at once, by hour", f"SELECT {HOUR} AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v "
-         f"FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1, 2 ORDER BY 1", 0, 19, h=8, unit="short",
+         f"FROM segments WHERE {F} AND category IN {WORK} GROUP BY 1, 2 ORDER BY 1", 12, 19, 12, h=8, unit="short",
          desc="Agent-hours of working time in each hour, which is the average number of agents working during it."),
 
     section("Where the spend goes", 27),
@@ -625,10 +702,10 @@ dashboard("lm-overview", "Overview", [
 
     section("Models", 87),
     table("By model and effort", f"""SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend,
-            sum(output_tokens) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output,
-            sum(thinking_tokens) * 1.0 / sum(output_tokens) AS thinking_share, sum(usd) / count(*) AS spend_per_response
+            sum({TOKEN_TOTAL}) AS tokens, {MODEL_SPEED} AS tokens_per_second, avg(start_wait_secs) AS wait_before_output,
+            {THINKING_SHARE} AS thinking_share, avg(usd) AS spend_per_priced_response
             FROM responses WHERE {F} GROUP BY 1, 2 ORDER BY spend DESC""", 0, 88, h=7,
-          units={"responses": "short", "spend": "currencyUSD", "tokens_per_second": "short", "wait_before_output": "s",
-                 "thinking_share": "percentunit", "spend_per_response": "currencyUSD"}, desc=SPEED_DESC),
+          units={"responses": "short", "tokens": "short", "spend": "currencyUSD", "tokens_per_second": "short", "wait_before_output": "s",
+                 "thinking_share": "percentunit", "spend_per_priced_response": "currencyUSD"}, desc=SPEED_DESC),
 ])
 print("wrote", len(os.listdir(os.path.join(HERE, "dashboards"))), "dashboards")

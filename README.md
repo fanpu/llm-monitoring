@@ -1,8 +1,16 @@
 # llm-monitoring
 
-`llm-monitoring` shows where the time, tokens and money go in your Claude Code sessions.
+`llm-monitoring` tracks local Claude Code, Codex, and Antigravity CLI sessions. Compare token use and estimated API spend across clients and models, including GPT and Gemini.
 
-It reads the transcripts Claude Code already writes to `~/.claude/projects`. It needs no hooks, changes nothing about how sessions run, and covers past sessions as well as new ones. Everything stays on your machine.
+It reads transcripts already on disk and picks up past and new sessions. Everything stays on your machine.
+
+| Client | Default transcript location |
+|---|---|
+| Claude Code | `~/.claude/projects` |
+| Codex | `~/.codex/sessions` and `~/.codex/archived_sessions` |
+| Antigravity CLI | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl` |
+
+Use the **Client** filter in Grafana to narrow the dashboards. Session labels identify the client. The Codex and Antigravity readers cover clients that write these local logs. ChatGPT and Gemini web chat histories use different sources.
 
 You get two views of the same data.
 
@@ -26,6 +34,7 @@ python3 llm_monitoring.py --days 0          # all time
 ```
 
 The first run reads every transcript and can take 10 to 20 seconds. Later runs re-read only sessions that changed.
+For custom transcript roots, set `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `ANTIGRAVITY_DIR` in the collector's environment.
 
 ## Install as a service (macOS and Linux)
 
@@ -79,11 +88,7 @@ Subagent transcripts are classified the same way and reported separately, as sum
 
 ## How spend is estimated
 
-Each API response in a transcript records its token counts. `llm-monitoring` multiplies them by Anthropic's API list prices, with uncached input, 5-minute cache writes, 1-hour cache writes, cache reads and output each at their own rate. It also applies fast mode, US-only inference, Claude Haiku 5.5 long-prompt rates and web search fees where the transcript records them.
-
-The prices are in the `PRICES` table in `llm_monitoring.py`, read from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-02. Update the table when prices change.
-
-This is an estimate of what the usage would cost on the API. On a subscription plan it is not what you were charged.
+Spend estimates use one API response's recorded token counts and the model's API list prices. Claude estimates include recorded fast mode, US-only inference, long-prompt rates and web search fees. Codex and Antigravity estimates use standard API rates for the logged tokens. Codex cache writes without a retention period and models without a verified rate have no estimate. **Price coverage** is the share of responses that have an estimate. Tokens from every recorded response still count. Actual billing, including subscriptions, follows your plan. [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [OpenAI pricing](https://developers.openai.com/api/docs/pricing) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
 Spend is broken down by model, token type, project, agent (main session or subagent type) and activity. Activity is the tool a response called. A response that called several tools is shared equally between them. Most of a response's cost is re-reading the conversation so far, so a tool's spend mostly reflects how often it is called in long sessions.
 
@@ -95,7 +100,7 @@ Spend is broken down by model, token type, project, agent (main session or subag
 | Spend | Where does the money go, by model, token type, agent, project and activity? |
 | Budget | Spend this month, per day, by week and by month. Follows the calendar, not the time picker. |
 | Subagents | How many subagent runs, what each cost and did, and which sessions fan out most. |
-| Cache | What prompt caching costs, and how much was lost to cache misses after idle gaps. |
+| Cache | Estimated cache misses and cost by client, cache reuse after compaction, and miss cost by time between requests. |
 | Context | How large prompts get, what large prompts cost, and when conversations were compacted. |
 | Time | Where the time goes by category, and the slowest tool calls. |
 | Activity | How many agents work at once, how long sessions run between your messages, how long they wait for you, and when in the week work happens. |
@@ -109,8 +114,12 @@ Spend is broken down by model, token type, project, agent (main session or subag
 Every figure is computed from what the transcripts record. Three definitions are worth knowing.
 
 - **Turn.** The stretch a main session runs on its own after one of your messages, not counting time the Mac was asleep.
-- **Cache miss.** A response that wrote most of the previous prompt to the cache again and read little of it, which happens when the cached conversation has expired. Its cost is what those tokens cost as a cache write beyond what they would have cost as a cache read.
+- **Estimated cache miss.** The collector compares consecutive requests in the same run and model. It flags a miss when the cache supplies less than half the previous prompt and the client appears to process at least half again. Claude Code reports cache writes. For Codex and Gemini, the collector uses fresh input. If a 100,000-token prompt grows to 102,000 tokens and only 5,000 come from cache, the estimate is 95,000 missed tokens. The other 2,000 are new.
 - **Program.** For a shell command, the first real command in the line, after any `cd`, variable assignments and wrappers such as `sudo`. `git commit` and `python train.py` are programs.
+
+The collector skips first requests, model changes, prompts that shrink below half their previous size and the first request after compaction. Antigravity records compactions as checkpoints. Both prompts must meet the [Codex](https://developers.openai.com/api/docs/guides/prompt-caching) or [Gemini 4](https://aistudio.google.com/docs/caching) minimum of 1,024 or 4,096 tokens respectively. The logs cannot establish why reuse fell.
+
+On Spend and Cache, **Extra cost** estimates how much less the priced misses would have cost as cache reads. Spend already includes that amount. **Cached after compaction** measures the fraction of input served from cache on the first requests after recorded compactions.
 
 The Budget dashboard's "month total at this daily rate" is this month's spend per day so far multiplied by the days in the month. It is arithmetic, not a forecast.
 
@@ -131,14 +140,15 @@ Each build writes `~/.cache/llm-monitoring/llm_monitoring.db` with these tables.
 
 The schema is in `llm_monitoring.py` under `SCHEMA`. Grafana reads the file through the `frser-sqlite-datasource` plugin.
 
-- `grafana/build_dashboards.py` generates the dashboards as JSON in `grafana/dashboards`. Edit it and re-run it, and Grafana picks up the change within 30 seconds. It needs the database to exist, because it reads column names from it.
-- `grafana/check_queries.py` runs every panel's query through Grafana and reports errors or empty results.
+- `grafana/build_dashboards.py` generates the dashboards as JSON in `grafana/dashboards` using the collector's schema. Grafana picks up the changes within 30 seconds.
+- `grafana/check_queries.py` checks the queries with every available client filter. Use `--sqlite --db /path/to/database.db` to check against a local database without Grafana.
 - Dashboards edited in the Grafana UI are overwritten the next time the generator runs. Save your own panels under a new dashboard name.
 
 Grafana's "Last 7 days" is a rolling 168 hours. The terminal summary counts 7 calendar days, so the two totals differ.
 
 ## Limits
 
+- **Client coverage.** Only Claude Code transcripts supply working time and per-response generation speed. All three clients support cache miss estimates. Codex reports the duration and exit status of completed shell commands when its rollouts include those records. Antigravity reports tool names per response and total output tokens. Its transcript has no separate thinking-token count. Antigravity project names come from its recent-conversation index. Older sessions absent from that index appear under “(unknown project).”
 - **Sleep history.** macOS keeps about a week of sleep log. Each build saves what it sees, so coverage is continuous from the first run onward. Sleep before that stays inside whichever category it fell in, which inflates long tool calls and waits from that period.
 - **Approval prompts.** A tool call's duration includes any time it spent waiting for you to approve it. The slowest-calls tables mark those calls.
 - **Model start time.** "Waiting for the model to start" is the time from sending a request to the start of the first output block. It includes API latency, retries and rate-limit waits, and it is only separable when the first block is thinking or a tool call.

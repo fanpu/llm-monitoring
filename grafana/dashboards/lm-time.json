@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -147,8 +164,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -200,8 +217,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -252,8 +269,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Model generating'",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Model generating'",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Model generating'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Model generating'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -304,8 +321,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Running commands'",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Running commands'",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Running commands'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Running commands'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -356,8 +373,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
-     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
+     "queryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
+     "rawQueryText": "SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Waiting for you'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -408,8 +425,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
-     "rawQueryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
+     "queryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')) / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
+     "rawQueryText": "SELECT (SELECT sum(usd) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')) / (SELECT sum(secs) / 3600.0 FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools'))",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -442,7 +459,8 @@
      "values": false
     },
     "textMode": "value"
-   }
+   },
+   "description": "Spend per hour for Claude Code, which records the timestamps used to calculate working time."
   },
   {
    "id": 21,
@@ -459,8 +477,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, category AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -630,8 +648,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
-     "rawQueryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
+     "queryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
+     "rawQueryText": "SELECT category, detail, sum(secs) / 3600.0 AS duration, sum(secs) / (SELECT sum(secs) FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring})) AS share FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN (${category:sqlstring}) GROUP BY 1, 2 ORDER BY 3 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -724,8 +742,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
-     "rawQueryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
+     "queryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
+     "rawQueryText": "SELECT t.ts AS time, t.secs AS duration, t.tool, t.input, t.project, t.agent, CASE t.asked_user WHEN 1 THEN 'yes' ELSE '' END AS asked_you, t.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM tool_calls t JOIN sessions s USING (session_id) WHERE t.ts >= $__from / 1000 AND t.ts < $__to / 1000 AND t.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' ORDER BY t.secs DESC LIMIT 50",
      "queryType": "table",
      "timeColumns": [
       "time",

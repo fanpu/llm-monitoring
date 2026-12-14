@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""llm-monitoring: where the time, tokens and money go in Claude Code sessions.
+"""llm-monitoring: where the time, tokens and money go in local coding sessions.
 
-Reads the transcripts Claude Code already writes under ~/.claude/projects, classifies every second of each
-session into a category, prices each API response at list prices, prints a summary, and writes a SQLite
-database for Grafana. Stdlib only. Times come from recorded timestamps, and time that cannot be attributed
-is reported as such.
+Reads local Claude Code, Codex and Antigravity CLI transcripts, estimates API costs, prints a summary,
+and writes a SQLite database for Grafana. Stdlib only.
 """
-import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, sqlite3, subprocess, sys, time
+import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, shlex, sqlite3, subprocess, sys, tempfile, time
 from collections import defaultdict
 
 HOME = os.path.expanduser("~")
 # Claude Code keeps its files in ~/.claude unless CLAUDE_CONFIG_DIR points elsewhere.
 PROJECTS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "projects")
+CODEX_HOME = os.path.expanduser(os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex"))
+ANTIGRAVITY_HOME = os.path.expanduser(os.environ.get("ANTIGRAVITY_DIR") or os.path.join(HOME, ".gemini", "antigravity-cli"))
+CLAUDE, CODEX, ANTIGRAVITY = "Claude Code", "Codex", "Antigravity CLI"
 CACHE = os.path.join(HOME, ".cache", "llm-monitoring")
 DB = os.path.join(CACHE, "llm_monitoring.db")
-CACHE_VERSION = 7
+CACHE_VERSION = 11
 
 # Top-level categories, in display order.
 CATS = ["model", "code", "cmd", "tools", "agents", "user", "off"]
@@ -53,6 +54,36 @@ PRICES = {
 HAIKU_55_LONG = (0.50, 2.50, 0.05)          # Claude Haiku 5.5 when the prompt is over 100,000 tokens
 FAST = {"claude-fable-5-2": (16, 80), "claude-mythos-5-2": (16, 80), "claude-opus-5-5": (8, 40), "claude-opus-5": (10, 50)}
 WEB_SEARCH = 10 / 1000                       # USD per web search request
+
+# Standard API rates per million text tokens: (uncached input, output, cache read).
+# Sources: https://developers.openai.com/api/docs/pricing and https://ai.google.dev/gemini-api/docs/pricing (2026-12-12).
+OPENAI_PRICES = {"gpt-6.3-astra": (8, 40, 0.40), "gpt-6.2-astra": (8, 40, 0.40), "gpt-6.2-sol": (2, 10, 0.10),
+                 "gpt-6.1-sol": (2, 10, 0.10), "gpt-6-luna": (0.10, 0.50, 0.01)}
+GEMINI_PRICES = {"gemini-4-carbon": (4, 20, 0.20), "gemini-4-neon": (3, 15, 0.15), "gemini-4-hydrogen": (1.50, 7.50, 0.075)}
+
+
+def list_price(client, model, inp, out, read, write, thinking):
+    if client == CODEX:
+        model = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model)
+        rates = OPENAI_PRICES.get(model)
+        # The rollout records a write count but has no cache retention period to price it with.
+        if rates is None or write:
+            return None
+        pin, pout, pread = rates
+        if inp + read > 272_000:
+            pin, pout, pread = 2 * pin, 1.5 * pout, 2 * pread
+    else:
+        model = re.sub(r"-(minimal|low|medium|high|xhigh)$", "", model)
+        rates = GEMINI_PRICES.get(model)
+        if rates is None:
+            return None
+        pin, pout, pread = rates
+    # When the log gives only total output, retain its spend separately from the visible/thinking split.
+    visible = out - thinking if thinking is not None else None
+    return [inp * pin / 1e6, 0.0, 0.0, read * pread / 1e6,
+            visible * pout / 1e6 if visible is not None else None,
+            thinking * pout / 1e6 if thinking is not None else None, 0.0,
+            out * pout / 1e6 if thinking is None else None]
 
 
 def price(model, u):
@@ -228,9 +259,188 @@ def parse_file(path):
     return {"events": ev, "meta": meta}
 
 
-def load(path):
+def json_lines(path):
+    with open(path, "r", errors="replace") as fh:
+        for line in fh:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                yield row
+
+
+CODEX_TOKEN_FIELDS = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens",
+                      "reasoning_output_tokens", "total_tokens")
+
+
+def token_tuple(usage, fields):
+    if not isinstance(usage, dict):
+        return None
+    values = tuple(usage.get(field, 0) for field in fields)
+    return values if all(type(value) is int and value >= 0 for value in values) else None
+
+
+def prompt_title(text):
+    return " ".join(text.split())[:100] if isinstance(text, str) else ""
+
+
+def codex_command(item, ended):
+    duration = item.get("duration")
+    argv = item.get("command")
+    if not isinstance(duration, dict) or not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv):
+        return None
+    seconds = token_tuple(duration, ("secs", "nanos"))
+    if seconds is None:
+        return None
+    dur = seconds[0] + seconds[1] / 1e9
+    if len(argv) == 3 and os.path.basename(argv[0]) in ("bash", "sh", "zsh", "fish") and argv[1] in ("-c", "-lc"):
+        summary = argv[2]
+    else:
+        summary = shlex.join(argv)
+    failed = item.get("status") == "failed" or bool(item.get("exit_code"))
+    return ["L", ended, dur, "Shell command", " ".join(summary.split())[:160], failed]
+
+
+def parse_codex(path):
+    meta = {"cwd": None, "title": None, "humans": 0}
+    events, records, legacy = [], {}, []
+    recorded_totals, legacy_totals, turns = set(), set(), {}
+    commands, user_items = {}, {}
+    pending_usage = None
+    model, effort, message_count, first_prompt = "", None, 0, ""
+    for row in json_lines(path):
+        t = ts(row.get("timestamp"))
+        payload = row.get("payload")
+        if t is None or not isinstance(payload, dict):
+            continue
+        kind = row.get("type")
+        event = payload.get("type")
+        # A spawned thread can contain a second session_meta record from its parent.
+        if kind == "session_meta" and not meta.get("id"):
+            meta["id"] = payload.get("id") or payload.get("session_id")
+            meta["cwd"] = payload.get("cwd")
+            source = payload.get("source")
+            if isinstance(source, dict) and "subagent" in source:
+                meta["agent"] = "Subagent: Codex"
+        elif kind == "turn_context":
+            meta["cwd"] = meta["cwd"] or payload.get("cwd")
+            model, effort = payload.get("model") or "", payload.get("effort")
+            if payload.get("turn_id"):
+                turns[payload["turn_id"]] = (model, effort)
+        elif kind == "token_usage_record" and payload.get("response_id"):
+            response = payload["response_id"]
+            usage = token_tuple(payload.get("usage"), CODEX_TOKEN_FIELDS)
+            total = token_tuple(payload.get("thread_token_usage"), CODEX_TOKEN_FIELDS)
+            if usage and (usage[0] or usage[1]):
+                pending_usage = usage
+                turn_model, turn_effort = turns.get(payload.get("turn_id"), (model, effort))
+                records[response] = (t, payload.get("model") or turn_model, turn_effort, usage, "cached_input_tokens" in payload["usage"])
+                if total is not None:
+                    recorded_totals.add(total)
+        elif kind == "event_msg" and event == "token_count":
+            info = payload.get("info")
+            if isinstance(info, dict):
+                usage = token_tuple(info.get("last_token_usage"), CODEX_TOKEN_FIELDS)
+                total = token_tuple(info.get("total_token_usage"), CODEX_TOKEN_FIELDS)
+                # After compaction the legacy running total can diverge from the thread
+                # total. Pair a mirrored notification only with the preceding record.
+                if usage and (usage[0] or usage[1]) and total:
+                    if usage != pending_usage and total not in legacy_totals:
+                        legacy.append((total, t, model, effort, usage, "cached_input_tokens" in info["last_token_usage"]))
+                    legacy_totals.add(total)
+                    pending_usage = None
+        elif kind == "event_msg" and event == "user_message":
+            meta["humans"] += 1
+            meta["title"] = meta["title"] or prompt_title(payload.get("message"))
+            events.append(["P", t])
+        elif kind == "event_msg" and event == "item_completed":
+            item = payload.get("item") or {}
+            if item.get("type") == "UserMessage":
+                title = next((part["text"] for part in (item.get("content") or [])
+                              if isinstance(part, dict) and isinstance(part.get("text"), str) and part["text"].strip()), "")
+                user_items[item.get("id") or t] = (t, prompt_title(title))
+            elif item.get("type") == "CommandExecution":
+                call = codex_command(item, t)
+                if call is not None:
+                    commands[item.get("id") or t] = call
+        elif kind == "response_item" and event == "message" and payload.get("role") == "user":
+            for part in payload.get("content") or []:
+                if not isinstance(part, dict) or part.get("type") != "input_text":
+                    continue
+                title = prompt_title(part.get("text"))
+                if title and not title.startswith(("<", "# AGENTS.md")):
+                    first_prompt = first_prompt or title
+                    message_count += 1
+                    events.append(["P", t])
+                    break
+        elif kind == "event_msg" and event in ("error", "turn_aborted"):
+            name = "API error" if event == "error" else "Interrupted"
+            events.append(["X", t, name, ""])
+        elif kind == "compacted":
+            # A fork can start with an inherited usage snapshot, without a new response.
+            snapshot = payload.get("latest_token_usage_record")
+            if isinstance(snapshot, dict):
+                pending_usage = token_tuple(snapshot.get("usage"), CODEX_TOKEN_FIELDS)
+            events.append(["C", t, None, None])
+
+    recorded_title = next((title for _, title in user_items.values() if title), "") or meta["title"]
+    meta["title"] = recorded_title or ("Codex subagent" if meta.get("agent") else first_prompt)
+    meta["humans"] = len(user_items) or meta["humans"] or (0 if meta.get("agent") else message_count)
+    events.extend(["P", t] for t, _ in user_items.values())
+    events.extend(commands.values())
+    # Older rollouts only have token_count. In mixed logs a matching cumulative snapshot
+    # represents the same work as a structured usage record, including repeated notifications.
+    legacy_records = [(f"legacy-{n}", (t, model, effort, usage, has_read))
+                      for n, (total, t, model, effort, usage, has_read) in enumerate(legacy) if total not in recorded_totals]
+    for key, (t, model, effort, usage, has_read) in list(records.items()) + legacy_records:
+        inp, out, read, write, thinking, _ = usage
+        if inp < read + write or out < thinking:
+            continue
+        uncached = inp - read - write
+        events.append(["K", t, model, uncached, out, read if has_read else None, write, thinking,
+                       list_price(CODEX, model, uncached, out, read, write, thinking), None, key, effort])
+    events.sort(key=lambda e: e[1])
+    return {"events": events, "meta": meta}
+
+
+def parse_antigravity(path):
+    meta = {"cwd": None, "title": None, "humans": 0}
+    events, responses = [], {}
+    for row in json_lines(path):
+        t = ts(row.get("created_at"))
+        if t is None:
+            continue
+        kind = row.get("type")
+        if kind == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
+            meta["humans"] += 1
+            meta["title"] = meta["title"] or prompt_title(row.get("content"))
+            events.append(["P", t])
+        if kind == "CHECKPOINT" and row.get("status") == "DONE":
+            events.append(["C", t, None, None])
+        if kind != "PLANNER_RESPONSE" or row.get("status") != "DONE":
+            continue
+        # Antigravity reports new input and cache reads as separate counters.
+        fields = ("input_tokens", "output_tokens", "cache_read_tokens")
+        usage = token_tuple(row, fields)
+        if not all(field in row for field in fields) or usage is None:
+            continue
+        inp, out, read = usage
+        model = row.get("model") or ""
+        tools = list(dict.fromkeys(call["name"] for call in (row.get("tool_calls") or [])
+                                   if isinstance(call, dict) and isinstance(call.get("name"), str) and call["name"]))
+        key = row.get("step_index", t)
+        responses[key] = ["K", t, model, inp, out, read, 0, None,
+                          list_price(ANTIGRAVITY, model, inp, out, read, 0, None), tools, key, None]
+    events.extend(responses.values())
+    events.sort(key=lambda e: e[1])
+    return {"events": events, "meta": meta}
+
+
+def load(path, parser=parse_file):
     st = os.stat(path)
-    key = hashlib.sha1(path.encode()).hexdigest()
+    cache_key = path if parser is parse_file else f"{parser.__name__}:{path}"
+    key = hashlib.sha1(cache_key.encode()).hexdigest()
     cp = os.path.join(CACHE, key + ".json")
     try:
         with open(cp) as fh:
@@ -239,9 +449,16 @@ def load(path):
             return c["data"], True
     except Exception:
         pass
-    data = parse_file(path)
-    with open(cp, "w") as fh:
-        json.dump({"v": CACHE_VERSION, "size": st.st_size, "mtime": st.st_mtime, "data": data}, fh)
+    data = parser(path)
+    # A refresh and a terminal summary may parse the same file at the same time.
+    fd, tmp = tempfile.mkstemp(prefix="parse-", dir=CACHE)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            json.dump({"v": CACHE_VERSION, "size": st.st_size, "mtime": st.st_mtime, "data": data}, fh)
+        os.replace(tmp, cp)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
     return data, False
 
 
@@ -434,36 +651,75 @@ def day_split(a, b):
 
 # ---------------------------------------------------------------- build
 
+def transcript_paths():
+    for path in sorted(glob.glob(os.path.join(PROJECTS, "*", "*.jsonl"))):
+        yield CLAUDE, path, parse_file
+    for folder in ("sessions", "archived_sessions"):
+        for path in sorted(glob.glob(os.path.join(CODEX_HOME, folder, "**", "rollout-*.jsonl"), recursive=True)):
+            yield CODEX, path, parse_codex
+    for path in sorted(glob.glob(os.path.join(ANTIGRAVITY_HOME, "brain", "*", ".system_generated", "logs", "transcript_full.jsonl"))):
+        yield ANTIGRAVITY, path, parse_antigravity
+
+
+def antigravity_projects():
+    # The client records its most recently used conversation per workspace.
+    try:
+        with open(os.path.join(ANTIGRAVITY_HOME, "cache", "last_conversations.json")) as fh:
+            entries = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return {sid: cwd for cwd, sid in entries.items() if isinstance(sid, str)} if isinstance(entries, dict) else {}
+
+
 def build(verbose=True):
     os.makedirs(CACHE, exist_ok=True)
     sleeps, sleep_since = sleep_intervals()
     sleep_starts = [s[0] for s in sleeps]
-    mains = sorted(glob.glob(os.path.join(PROJECTS, "*", "*.jsonl")))
+    mains = list(transcript_paths())
+    ag_projects = antigravity_projects()
+    seen_sessions = set()
     sessions, rows, toolrows, tokrows, slow = [], [], [], [], []
     db = {"segments": [], "responses": [], "response_tools": [], "tool_calls": [], "events": [], "runs": {}}
     parsed = 0
     t_start = time.time()
-    for n, mp in enumerate(mains):
-        sid = os.path.basename(mp)[:-6]
-        main, hit = load(mp)
+    for n, (client, mp, parser) in enumerate(mains):
+        try:
+            main, hit = load(mp, parser)
+        except FileNotFoundError:
+            continue  # A client can archive or remove a transcript during discovery.
         parsed += not hit
+        meta = main["meta"]
+        if client == CLAUDE:
+            sid = os.path.basename(mp)[:-6]
+        elif client == CODEX:
+            sid = "codex-" + (meta.get("id") or os.path.basename(mp)[:-6])
+        else:
+            ag_id = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(mp))))
+            sid = "antigravity-" + ag_id
+        if not main["events"] or sid in seen_sessions:
+            continue
+        seen_sessions.add(sid)
+
         subs = []
-        for sp in sorted(glob.glob(os.path.join(os.path.dirname(mp), sid, "**", "*.jsonl"), recursive=True)):
-            sd, hit = load(sp)
-            parsed += not hit
-            if sd["events"]:
+        if client == CLAUDE:
+            for sp in sorted(glob.glob(os.path.join(os.path.dirname(mp), sid, "**", "*.jsonl"), recursive=True)):
                 try:
-                    meta = json.load(open(sp[:-6] + ".meta.json"))
-                except Exception:
-                    meta = {}
-                sd["agent"] = "Subagent: " + (meta.get("agentType") or "unknown")
-                sd["run"] = os.path.basename(sp)[:-6]
-                db["runs"][sd["run"]] = " ".join(str(meta.get("description") or "").split())[:200]
-                subs.append(sd)
+                    sd, hit = load(sp)
+                except FileNotFoundError:
+                    continue
+                parsed += not hit
+                if sd["events"]:
+                    try:
+                        with open(sp[:-6] + ".meta.json") as fh:
+                            sub_meta = json.load(fh)
+                    except (OSError, ValueError):
+                        sub_meta = {}
+                    sd["agent"] = "Subagent: " + (sub_meta.get("agentType") or "unknown")
+                    sd["run"] = os.path.basename(sp)[:-6]
+                    db["runs"][sd["run"]] = " ".join(str(sub_meta.get("description") or "").split())[:200]
+                    subs.append(sd)
         if verbose and not hit and n % 20 == 0:
             print(f"\r  reading transcripts {n + 1}/{len(mains)}", end="", file=sys.stderr)
-        if not main["events"]:
-            continue
         spans = sorted([s["events"][0][1], s["events"][-1][1]] for s in subs)
         merged = []
         for a, b in spans:
@@ -471,16 +727,25 @@ def build(verbose=True):
                 merged[-1][1] = max(merged[-1][1], b)
             else:
                 merged.append([a, b])
-        cwd = main["meta"]["cwd"] or os.path.basename(os.path.dirname(mp))
-        project = project_name(cwd)
+        cwd = meta["cwd"]
+        if client == CLAUDE:
+            cwd = cwd or os.path.basename(os.path.dirname(mp))
+        elif client == ANTIGRAVITY:
+            cwd = ag_projects.get(ag_id)
+        project = project_name(cwd) if cwd else "(unknown project)"
         si = len(sessions)
         acc = defaultdict(float)       # (day, track, cat, detail) -> seconds
         tacc = defaultdict(lambda: [0, 0.0, 0.0, 0])  # (day, track, tool) -> [calls, secs, max, prompted]
-        # (day, track, model, agent, activity) -> [responses, in, out, cread, cwrite, thinking, usd, unpriced, 7 cost components]
-        kacc = defaultdict(lambda: [0.0] * 15)
+        # (day, track, model, agent, activity) -> [responses, in, out, cread, cwrite, thinking, usd, unpriced]
+        kacc = defaultdict(lambda: [0.0] * 8)
         for track, data, sp in [(0, main, merged)] + [(1, s, None) for s in subs]:
-            segs, calls, timing = classify(data["events"], sp)
-            agent, run = data.get("agent", "Main session"), data.get("run", sid)
+            if client == CLAUDE:
+                segs, calls, timing = classify(data["events"], sp)
+            else:
+                segs, timing = [], {}
+                calls = [(e[1] - e[2], e[2], e[3], e[4], None, e[5]) for e in data["events"] if e[0] == "L"]
+            agent = data.get("agent") or data["meta"].get("agent") or "Main session"
+            run = data.get("run", sid)
             for a, b, cat, dtl in segs:
                 if track == 1 and cat == "user" and dtl.startswith("Idle"):
                     cat, dtl = "agents", "Idle until the lead's next message"
@@ -495,40 +760,45 @@ def build(verbose=True):
                 if e[0] == "X":
                     db["events"].append((e[1], sid, project, agent, run, e[2], e[3], None, None))
                 elif e[0] == "C":
-                    db["events"].append((e[1], sid, project, agent, run, "Compaction", "", (e[2] or 0) / 1000.0, e[3]))
+                    secs = (e[2] or 0) / 1000.0 if client == CLAUDE else None
+                    db["events"].append((e[1], sid, project, agent, run, "Compaction", "", secs, e[3]))
             for st, dur, name, summ, prompted, failed in calls:
-                db["tool_calls"].append((st, sid, project, agent, name, dur, summ, int(prompted), run, int(failed)))
+                db["tool_calls"].append((st, sid, project, agent, name, dur, summ, None if prompted is None else int(prompted), run, int(failed)))
                 day = dt.datetime.fromtimestamp(st).strftime("%Y-%m-%d")
                 r = tacc[(day, track, name)]
-                r[0] += 1; r[1] += dur; r[2] = max(r[2], dur); r[3] += prompted
+                r[0] += 1; r[1] += dur; r[2] = max(r[2], dur); r[3] += bool(prompted)
                 if dur >= 20:
-                    slow.append([round(dur, 1), int(st), si, track, name, summ, int(prompted)])
+                    slow.append([round(dur, 1), int(st), si, track, name, summ, int(bool(prompted))])
             for e in data["events"]:
                 if e[0] != "K":
                     continue
                 c = e[8] or [None] * 7
-                db["responses"].append((e[1], sid, project, agent, e[2], ", ".join(e[9]), e[3], e[4], e[5], e[6], e[7],
-                                        sum(e[8]) if e[8] else None, *c, run, e[11], *timing.get(e[10], (None, None))))
+                usd = sum(v for v in c if v is not None) if e[8] is not None else None
+                output_unsplit = c[7] if len(c) > 7 else None
+                tools = ", ".join(e[9]) if e[9] is not None else None
+                db["responses"].append((e[1], sid, project, agent, e[2], tools, e[3], e[4], e[5], e[6], e[7],
+                                        usd, *c[:7], run, e[11], *timing.get(e[10], (None, None)), output_unsplit))
                 day = dt.datetime.fromtimestamp(e[1]).strftime("%Y-%m-%d")
                 # a response that called several tools is shared equally between them
-                names = list(e[9]) or ["Reply with no tool call"]
+                names = e[9] or ["Tool attribution unavailable" if e[9] is None else "Reply with no tool call"]
                 w = 1.0 / len(names)
                 for name in names:
-                    db["response_tools"].append((e[1], sid, project, agent, e[2], name, w, sum(e[8]) * w if e[8] else None))
+                    db["response_tools"].append((e[1], sid, project, agent, e[2], name, w, usd * w if usd is not None else None))
                     r = kacc[(day, track, e[2], agent, name)]
                     r[0] += w
                     for i in range(5):
-                        r[1 + i] += e[3 + i] * w
-                    if e[8] is None:
+                        r[1 + i] += (e[3 + i] or 0) * w
+                    if usd is None:
                         r[7] += w
                     else:
-                        r[6] += sum(e[8]) * w
-                        for i in range(7):
-                            r[8 + i] += e[8][i] * w
+                        r[6] += usd * w
         ev = main["events"]
-        sessions.append({"id": sid, "project": project, "title": main["meta"]["title"] or "(no prompt text)",
-                         "start": int(ev[0][1]), "end": int(ev[-1][1]), "humans": main["meta"]["humans"],
-                         "subagents": len(subs)})
+        started, ended = ev[0][1], ev[-1][1]
+        if client == CLAUDE:
+            started, ended = int(started), int(ended)
+        sessions.append({"id": sid, "client": client, "project": project, "title": meta["title"] or "(no prompt text)",
+                         "start": started, "end": ended, "humans": meta["humans"],
+                         "subagents": len(subs) if client == CLAUDE else None})
         for (day, track, cat, dtl), s in acc.items():
             if s >= 0.05:
                 rows.append([day, si, track, CATS.index(cat), dtl, round(s, 1)])
@@ -556,22 +826,23 @@ def hour_split(a, b):
 
 SCHEMA = """
 CREATE TABLE sessions (session_id TEXT PRIMARY KEY, project TEXT, title TEXT, started REAL, ended REAL,
-    your_messages INTEGER, subagents INTEGER);
+    your_messages INTEGER, subagents INTEGER, client TEXT NOT NULL);
 -- Every second of every session, as classified intervals cut at hour boundaries.
 -- run_id is the session id for the main session and the subagent's own id for a subagent.
 CREATE TABLE segments (ts REAL, ts_end REAL, secs REAL, session_id TEXT, project TEXT, agent TEXT, category TEXT, detail TEXT, run_id TEXT);
--- One row per API response. usd is the cost at Anthropic API list prices; the usd_* columns are its parts.
+-- One row per API response. usd is the estimated cost at standard API list prices.
+-- Separate output costs are null when the transcript reports only total output tokens.
 -- effort is the effort level the response ran at. start_wait_secs is the time from sending the request to the
 -- first output, where the transcript lets it be measured, and generating_secs is the time producing output.
--- gap_secs is the time since the previous response in the same run. cache_event is 'start' for a run's first
--- response, 'miss' when the cached conversation had to be written again, and 'hit' otherwise. usd_cache_miss is
--- what a miss cost beyond reading the same tokens from the cache.
+-- gap_secs is time since the previous response in this run. cache_event distinguishes start, compaction,
+-- model_change, miss and hit. NULL means insufficient evidence. rewritten_tokens estimates lost reuse.
+-- usd_cache_miss is the estimated premium already included in usd, NULL for an unpriced miss.
 CREATE TABLE responses (ts REAL, session_id TEXT, project TEXT, agent TEXT, model TEXT, tools TEXT,
     input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, thinking_tokens INTEGER,
     usd REAL, usd_input REAL, usd_cache_write_5m REAL, usd_cache_write_1h REAL, usd_cache_read REAL,
     usd_output_visible REAL, usd_output_thinking REAL, usd_web_search REAL, run_id TEXT,
     effort TEXT, start_wait_secs REAL, generating_secs REAL,
-    gap_secs REAL, cache_event TEXT, rewritten_tokens INTEGER, usd_cache_miss REAL);
+    usd_output_unsplit REAL, gap_secs REAL, cache_event TEXT, rewritten_tokens INTEGER, usd_cache_miss REAL);
 -- One row per (response, tool it called). A response that called several tools is shared equally between them.
 CREATE TABLE response_tools (ts REAL, session_id TEXT, project TEXT, agent TEXT, model TEXT, tool TEXT, responses REAL, usd REAL);
 -- One row per completed tool call. error is 1 when the call returned an error.
@@ -588,8 +859,10 @@ CREATE TABLE subagent_runs (run_id TEXT PRIMARY KEY, session_id TEXT, project TE
 -- time the Mac was asleep), the working time inside it, and how long it then waited for your next message (response_secs, NULL if you never replied).
 CREATE TABLE turns (ts REAL, session_id TEXT, project TEXT, secs REAL, working_secs REAL, response_secs REAL);
 CREATE INDEX segments_ts ON segments (ts);
+CREATE INDEX sessions_client ON sessions (client);
 CREATE INDEX segments_session ON segments (session_id, ts);
 CREATE INDEX responses_ts ON responses (ts);
+CREATE INDEX responses_session ON responses (session_id, ts);
 CREATE INDEX response_tools_ts ON response_tools (ts);
 CREATE INDEX tool_calls_ts ON tool_calls (ts);
 CREATE INDEX subagent_runs_ts ON subagent_runs (ts);
@@ -634,40 +907,68 @@ def bash_program(cmd):
     return "(other)"
 
 
-def derive(db):
+def cache_event(client, prev, row, compacted):
+    """Return event, estimated repeated tokens and their premium over cached reads."""
+    if prev is None:
+        return "start", 0, 0.0
+    if compacted:
+        return "compaction", 0, 0.0
+    model, inp, read, write = row[4], row[6], row[8], row[9]
+    if not model or not prev[4] or read is None or prev[8] is None:
+        return None, None, None
+    if model != prev[4]:
+        return "model_change", 0, 0.0
+
+    previous = prev[6] + prev[8] + prev[9]
+    current = inp + read + write
+    # A short prompt or a large context reset is not evidence of a failed lookup.
+    minimum = {CODEX: 1024, ANTIGRAVITY: 4096}.get(client, 1)
+    if min(previous, current) < minimum or current * 2 < previous:
+        return None, None, None
+
+    # Count only the part of the old prompt that was not read. New input beyond
+    # the old prompt never contributes to the estimate, even on a complete miss.
+    fresh = write if client == CLAUDE else inp + write
+    lost = min(fresh, previous - read)
+    if read * 2 >= previous or lost * 2 < previous:
+        return "hit", 0, 0.0
+    premium = None
+    if row[11] is not None:
+        if client == CLAUDE:
+            cached = price(model, {"cache_read_input_tokens": previous})
+            if cached:
+                premium = lost * ((row[13] + row[14]) / write - cached[3] / previous)
+        else:
+            # Reprice the same prompt length so long-context rates stay fixed.
+            cached = list_price(client, model, inp - lost, 0, read + lost, write, 0)
+            if cached:
+                premium = row[12] + row[15] - cached[0] - cached[3]
+    return "miss", lost, max(0.0, premium) if premium is not None else None
+
+
+def derive(db, clients):
     """Fill in the columns and tables that are computed from the raw rows: cache events on responses,
     the program of each Bash call, one row per subagent run, and one row per turn of a main session."""
-    # cache events, per run in time order
-    by_run = defaultdict(list)
+    by_run, compactions = defaultdict(list), defaultdict(list)
     for r in db["responses"]:
-        by_run[r[19]].append(r)
-    responses, read_price = [], {}
-    for run, rows in by_run.items():
-        rows.sort(key=lambda r: r[0])
+        by_run[r[1], r[19]].append(r)
+    for t, sid, _, _, run, kind, *_ in db["events"]:
+        if kind == "Compaction":
+            compactions[sid, run].append(t)
+    responses = []
+    for key, rows in by_run.items():
+        boundaries = iter(sorted(compactions.get(key, ())))
+        boundary = next(boundaries, None)
         prev = None
-        for r in rows:
-            model, inp, cread, cwrite = r[4], r[6], r[8], r[9]
-            gap = event = None
-            rewritten, miss = 0, 0.0
-            if prev is None:
-                event = "start"
-            else:
-                gap = r[0] - prev[0]
-                prev_prompt = prev[6] + prev[8] + prev[9]
-                # a miss: most of the previous prompt was written to the cache again and little of it was read
-                if prev_prompt and cwrite >= 0.5 * prev_prompt and cread < 0.5 * prev_prompt:
-                    event, rewritten = "miss", min(cwrite, prev_prompt)
-                    if r[11] is not None and cwrite:
-                        if model not in read_price:
-                            c = price(model, {"cache_read_input_tokens": 1_000_000})
-                            read_price[model] = c[3] / 1e6 if c else 0.0
-                        write_unit = (r[13] + r[14]) / cwrite
-                        miss = max(0.0, rewritten * (write_unit - read_price[model]))
-                else:
-                    event = "hit"
-            responses.append(r + (gap, event, rewritten, miss))
+        for r in sorted(rows, key=lambda r: r[0]):
+            compacted = False
+            while boundary is not None and boundary <= r[0]:
+                compacted = True
+                boundary = next(boundaries, None)
+            gap = r[0] - prev[0] if prev is not None else None
+            responses.append(r + (gap,) + cache_event(clients[r[1]], prev, r, compacted))
             prev = r
-    tool_calls = [t + (bash_program(t[6]) if t[4] == "Bash" else None,) for t in db["tool_calls"]]
+    tool_calls = [t + (bash_program(t[6]) if t[4] in ("Bash", "Shell command") else None,) for t in db["tool_calls"]]
 
     # subagent runs
     runs = {}
@@ -726,19 +1027,25 @@ def derive(db):
 
 def write_db(db, sessions):
     """Write everything to a fresh SQLite file and swap it in, so readers never see a half-written database."""
-    tmp = DB + ".tmp"
-    if os.path.exists(tmp):
-        os.remove(tmp)
-    con = sqlite3.connect(tmp)
-    con.executescript(SCHEMA)
-    con.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)",
-                    [(s["id"], s["project"], s["title"], s["start"], s["end"], s["humans"], s["subagents"]) for s in sessions])
-    for table, rows in derive(db).items():
-        if rows:
-            con.executemany(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", rows)
-    con.commit()
-    con.close()
-    os.replace(tmp, DB)
+    fd, tmp = tempfile.mkstemp(prefix="llm-monitoring-", suffix=".db", dir=os.path.dirname(os.path.abspath(DB)))
+    os.close(fd)
+    try:
+        con = sqlite3.connect(tmp)
+        try:
+            con.executescript(SCHEMA)
+            con.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?)",
+                            [(s["id"], s["project"], s["title"], s["start"], s["end"], s["humans"], s["subagents"], s["client"])
+                             for s in sessions])
+            for table, rows in derive(db, {s["id"]: s["client"] for s in sessions}).items():
+                if rows:
+                    con.executemany(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", rows)
+            con.commit()
+        finally:
+            con.close()
+        os.replace(tmp, DB)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def watch(interval=600):
@@ -771,7 +1078,7 @@ def text_report(data, days, project):
             cat[(track, ci)] += s
             det[(track, ci, dtl)] += s
     scope = f"last {days} days" if days else "all time"
-    print(f"Claude Code time, {scope}" + (f", projects matching '{project}'" if project else ""))
+    print(f"Recorded working time, {scope}" + (f", projects matching '{project}'" if project else ""))
     for track, name in ((0, "Main sessions"), (1, "Subagents (summed agent time)")):
         tot = sum(v for (t, _), v in cat.items() if t == track)
         if not tot:
@@ -796,13 +1103,17 @@ def text_report(data, days, project):
     for day, si, track, model, _agent, _act, *r in data["tokens"]:
         if keep(day, si):
             for i, v in enumerate(r[:8]):
-                tok[model][i] += v
-    print("\nTokens by model (API responses, uncached input, cache writes, cache reads, output, of which thinking, "
+                tok[(data["sessions"][si]["client"], model)][i] += v
+    print("\nTokens by client and model (API responses, uncached input, cache writes, cache reads, output, recorded thinking, "
           "cost at API list prices)")
-    for model, r in sorted(tok.items(), key=lambda kv: -kv[1][6]):
-        cost = f"${r[6]:>10,.2f}" + (f" ({r[7]:.0f} responses unpriced)" if r[7] else "")
-        print(f"  {model or '(unknown)':<28}{r[0]:>7.0f} {r[1]:>12,.0f} {r[4]:>13,.0f} {r[3]:>15,.0f} {r[2]:>12,.0f} {r[5]:>12,.0f} {cost}")
-    print(f"  {'Total':<28}{'':>7} {'':>12} {'':>13} {'':>15} {'':>12} {'':>12} ${sum(r[6] for r in tok.values()):>10,.2f}")
+    for (client, model), r in sorted(tok.items(), key=lambda kv: -kv[1][6]):
+        cost = f"${r[6]:>10,.2f}" if r[0] > r[7] else f"{'unavailable':>11}"
+        cost += f" ({r[7]:.0f} responses unpriced)" if r[7] else ""
+        name = f"{client} / {model or '(unknown)'}"
+        thinking = f"{r[5]:,.0f}" if client != ANTIGRAVITY else "—"
+        print(f"  {name:<45}{r[0]:>7.0f} {r[1]:>12,.0f} {r[4]:>13,.0f} {r[3]:>15,.0f} {r[2]:>12,.0f} {thinking:>12} {cost}")
+    if any(r[0] > r[7] for r in tok.values()):
+        print(f"  {'Total estimated':<45}{'':>7} {'':>12} {'':>13} {'':>15} {'':>12} {'':>12} ${sum(r[6] for r in tok.values()):>10,.2f}")
     print("\nSlowest calls")
     shown = 0
     for dur, st, si, track, name, summ, prompted in data["slow"]:

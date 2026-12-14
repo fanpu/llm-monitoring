@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.usd AS spend, coalesce(w.secs, 0) / 3600.0 AS working_time, r.out AS output_tokens, r.n AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN w USING (session_id) ORDER BY r.usd DESC LIMIT 500",
-     "rawQueryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(output_tokens) AS out, count(*) AS n FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.project, r.usd AS spend, coalesce(w.secs, 0) / 3600.0 AS working_time, r.out AS output_tokens, r.n AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM r JOIN sessions s USING (session_id) LEFT JOIN w USING (session_id) ORDER BY r.usd DESC LIMIT 500",
+     "queryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, count(*) AS n, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage, w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id) WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND client IN (${client:sqlstring}) AND project IN (${project:sqlstring}) AND ('${agents}' IN ('%', 'Main session') OR r.session_id IS NOT NULL) ORDER BY r.usd DESC, s.started DESC LIMIT 500",
+     "rawQueryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, count(*) AS n, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage, w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id) WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND client IN (${client:sqlstring}) AND project IN (${project:sqlstring}) AND ('${agents}' IN ('%', 'Main session') OR r.session_id IS NOT NULL) ORDER BY r.usd DESC, s.started DESC LIMIT 500",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -122,6 +139,18 @@
      {
       "matcher": {
        "id": "byName",
+       "options": "Price coverage"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
        "options": "Working time"
       },
       "properties": [
@@ -146,7 +175,7 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "Output tokens"
+       "options": "Tokens"
       },
       "properties": [
        {
@@ -170,12 +199,24 @@
      {
       "matcher": {
        "id": "byName",
+       "options": "Client"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 135
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
        "options": "Project"
       },
       "properties": [
        {
         "id": "custom.width",
-        "value": 190
+        "value": 160
        }
       ]
      },
@@ -194,6 +235,18 @@
      {
       "matcher": {
        "id": "byName",
+       "options": "Price coverage"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
        "options": "Working time"
       },
       "properties": [
@@ -206,36 +259,12 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "Output tokens"
+       "options": "Tokens"
       },
       "properties": [
        {
         "id": "custom.width",
-        "value": 110
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Responses"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 90
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Subagents"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 90
+        "value": 100
        }
       ]
      },
@@ -307,10 +336,12 @@
       "renameByName": {
        "started": "Started",
        "session": "Session",
+       "client": "Client",
        "project": "Project",
        "spend": "Spend",
+       "price_coverage": "Price coverage",
        "working_time": "Working time",
-       "output_tokens": "Output tokens",
+       "tokens": "Tokens",
        "responses": "Responses",
        "subagents": "Subagents",
        "session_id": "session_id",

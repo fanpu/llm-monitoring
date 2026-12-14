@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -72,7 +89,7 @@
  },
  "panels": [
   {
-   "id": 113,
+   "id": 114,
    "type": "stat",
    "title": "Tool calls that failed",
    "datasource": {
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -123,7 +140,7 @@
    }
   },
   {
-   "id": 114,
+   "id": 115,
    "type": "stat",
    "title": "Tool failure rate",
    "datasource": {
@@ -137,8 +154,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(error) * 1.0 / count(*) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -175,7 +192,7 @@
    }
   },
   {
-   "id": 115,
+   "id": 116,
    "type": "stat",
    "title": "API errors",
    "datasource": {
@@ -189,8 +206,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'API error'",
-     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'API error'",
+     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'API error'",
+     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'API error'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -227,7 +244,7 @@
    "description": "Requests the API rejected, including rate limits."
   },
   {
-   "id": 116,
+   "id": 117,
    "type": "stat",
    "title": "Permission denials",
    "datasource": {
@@ -241,8 +258,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Permission denied'",
-     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Permission denied'",
+     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'Permission denied'",
+     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'Permission denied'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -278,7 +295,7 @@
    }
   },
   {
-   "id": 117,
+   "id": 118,
    "type": "stat",
    "title": "Interrupted by you",
    "datasource": {
@@ -292,8 +309,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Interrupted by you'",
-     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Interrupted by you'",
+     "queryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'Interrupted by you'",
+     "rawQueryText": "SELECT count(*) FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'Interrupted by you'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -329,7 +346,7 @@
    }
   },
   {
-   "id": 118,
+   "id": 119,
    "type": "stat",
    "title": "Calls that asked you first",
    "datasource": {
@@ -343,8 +360,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(asked_user) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(asked_user) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(asked_user) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(asked_user) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -380,7 +397,7 @@
    }
   },
   {
-   "id": 119,
+   "id": 120,
    "type": "timeseries",
    "title": "Errors and interruptions by day",
    "datasource": {
@@ -394,8 +411,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, kind AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind != 'Compaction' GROUP BY 1, 2 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Tool call failed', sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1",
-     "rawQueryText": "SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, kind AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind != 'Compaction' GROUP BY 1, 2 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Tool call failed', sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, kind AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind != 'Compaction' GROUP BY 1, 2 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Tool call failed', sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, kind AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind != 'Compaction' GROUP BY 1, 2 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Tool call failed', sum(error) FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1) WHERE v > 0 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -445,7 +462,7 @@
    "interval": "1d"
   },
   {
-   "id": 120,
+   "id": 121,
    "type": "table",
    "title": "Failures by tool",
    "datasource": {
@@ -459,8 +476,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT tool, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC",
-     "rawQueryText": "SELECT tool, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC",
+     "queryText": "SELECT tool, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC",
+     "rawQueryText": "SELECT tool, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -527,7 +544,7 @@
    ]
   },
   {
-   "id": 121,
+   "id": 122,
    "type": "table",
    "title": "Shell failures by program",
    "datasource": {
@@ -541,8 +558,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT program, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC LIMIT 40",
-     "rawQueryText": "SELECT program, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND tool = 'Bash' GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC LIMIT 40",
+     "queryText": "SELECT program, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC LIMIT 40",
+     "rawQueryText": "SELECT program, count(*) AS calls, sum(error) AS failed, sum(error) * 1.0 / count(*) AS failure_rate FROM tool_calls WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND tool IN ('Bash', 'Shell command') GROUP BY 1 HAVING sum(error) > 0 ORDER BY 3 DESC LIMIT 40",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -609,7 +626,7 @@
    ]
   },
   {
-   "id": 122,
+   "id": 123,
    "type": "barchart",
    "title": "API errors by kind",
    "datasource": {
@@ -623,8 +640,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'API error' GROUP BY 1 ORDER BY 2 DESC",
-     "rawQueryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'API error' GROUP BY 1 ORDER BY 2 DESC",
+     "queryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'API error' GROUP BY 1 ORDER BY 2 DESC",
+     "rawQueryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'API error' GROUP BY 1 ORDER BY 2 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -684,7 +701,7 @@
    }
   },
   {
-   "id": 123,
+   "id": 124,
    "type": "barchart",
    "title": "Permission denials by reason",
    "datasource": {
@@ -698,8 +715,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Permission denied' GROUP BY 1 ORDER BY 2 DESC",
-     "rawQueryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND kind = 'Permission denied' GROUP BY 1 ORDER BY 2 DESC",
+     "queryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'Permission denied' GROUP BY 1 ORDER BY 2 DESC",
+     "rawQueryText": "SELECT detail AS k, count(*) AS v FROM events WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND kind = 'Permission denied' GROUP BY 1 ORDER BY 2 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -759,7 +776,7 @@
    }
   },
   {
-   "id": 124,
+   "id": 125,
    "type": "table",
    "title": "Latest errors and interruptions",
    "datasource": {
@@ -773,8 +790,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT e.ts AS time, e.kind, e.detail, e.agent, s.title AS session, e.project, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM events e JOIN sessions s USING (session_id) WHERE e.ts >= $__from / 1000 AND e.ts < $__to / 1000 AND e.project IN (${project:sqlstring}) AND e.agent LIKE '${agents}' AND kind != 'Compaction' ORDER BY e.ts DESC LIMIT 100",
-     "rawQueryText": "SELECT e.ts AS time, e.kind, e.detail, e.agent, s.title AS session, e.project, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM events e JOIN sessions s USING (session_id) WHERE e.ts >= $__from / 1000 AND e.ts < $__to / 1000 AND e.project IN (${project:sqlstring}) AND e.agent LIKE '${agents}' AND kind != 'Compaction' ORDER BY e.ts DESC LIMIT 100",
+     "queryText": "SELECT e.ts AS time, e.kind, e.detail, e.agent, s.title AS session, e.project, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM events e JOIN sessions s USING (session_id) WHERE e.ts >= $__from / 1000 AND e.ts < $__to / 1000 AND e.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND e.agent LIKE '${agents}' AND kind != 'Compaction' ORDER BY e.ts DESC LIMIT 100",
+     "rawQueryText": "SELECT e.ts AS time, e.kind, e.detail, e.agent, s.title AS session, e.project, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM events e JOIN sessions s USING (session_id) WHERE e.ts >= $__from / 1000 AND e.ts < $__to / 1000 AND e.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND e.agent LIKE '${agents}' AND kind != 'Compaction' ORDER BY e.ts DESC LIMIT 100",
      "queryType": "table",
      "timeColumns": [
       "time",

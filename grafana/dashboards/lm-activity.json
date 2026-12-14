@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -72,7 +89,7 @@
  },
  "panels": [
   {
-   "id": 67,
+   "id": 68,
    "type": "stat",
    "title": "Most agents working in one hour",
    "datasource": {
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT max(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
-     "rawQueryText": "SELECT max(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "queryText": "SELECT max(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "rawQueryText": "SELECT max(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -124,7 +141,7 @@
    "description": "Agent-hours of working time in the busiest hour. 3.0 means three agents working for the whole hour, or six for half of it."
   },
   {
-   "id": 68,
+   "id": 69,
    "type": "stat",
    "title": "Agents working, average over active hours",
    "datasource": {
@@ -138,8 +155,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
-     "rawQueryText": "SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "queryText": "SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
+     "rawQueryText": "SELECT avg(v) FROM (SELECT sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY CAST(ts / 3600 AS INTEGER) * 3600)",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -175,7 +192,7 @@
    }
   },
   {
-   "id": 69,
+   "id": 70,
    "type": "stat",
    "title": "Turns",
    "datasource": {
@@ -189,8 +206,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
-     "rawQueryText": "SELECT count(*) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryText": "SELECT count(*) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
+     "rawQueryText": "SELECT count(*) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -227,7 +244,7 @@
    "description": "A turn is the stretch a main session runs on its own after one of your messages."
   },
   {
-   "id": 70,
+   "id": 71,
    "type": "stat",
    "title": "Average turn length",
    "datasource": {
@@ -241,8 +258,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT avg(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
-     "rawQueryText": "SELECT avg(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryText": "SELECT avg(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
+     "rawQueryText": "SELECT avg(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -279,7 +296,7 @@
    }
   },
   {
-   "id": 71,
+   "id": 72,
    "type": "stat",
    "title": "Longest turn",
    "datasource": {
@@ -293,8 +310,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT max(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
-     "rawQueryText": "SELECT max(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryText": "SELECT max(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
+     "rawQueryText": "SELECT max(secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -331,7 +348,7 @@
    }
   },
   {
-   "id": 72,
+   "id": 73,
    "type": "stat",
    "title": "Average wait for your reply",
    "datasource": {
@@ -345,8 +362,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT avg(response_secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
-     "rawQueryText": "SELECT avg(response_secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring})",
+     "queryText": "SELECT avg(response_secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
+     "rawQueryText": "SELECT avg(response_secs) FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}))",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -384,7 +401,7 @@
    "description": "Time a finished turn sat waiting for your next message, not counting time the Mac was asleep."
   },
   {
-   "id": 73,
+   "id": 74,
    "type": "timeseries",
    "title": "Agents working at once, by hour",
    "datasource": {
@@ -398,8 +415,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS time, CASE WHEN agent = 'Main session' THEN 'Main sessions' ELSE 'Subagents' END AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -450,7 +467,7 @@
    "interval": "1d"
   },
   {
-   "id": 66,
+   "id": 67,
    "type": "state-timeline",
    "title": "Busiest sessions",
    "datasource": {
@@ -464,8 +481,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH top AS (SELECT session_id FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent = 'Main session' AND category NOT IN ('Waiting for you', 'Mac asleep or unattributed') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 12) SELECT time, k, v FROM ( SELECT g.ts AS time, strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30) AS k, CASE g.category WHEN 'Model generating' THEN 0 WHEN 'Writing code' THEN 1 WHEN 'Running commands' THEN 2 WHEN 'Reading and other tools' THEN 3 WHEN 'Waiting on subagents and background work' THEN 4 WHEN 'Waiting for you' THEN 5 WHEN 'Mac asleep or unattributed' THEN 6 END AS v FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' AND g.ts >= $__from / 1000 AND g.ts < $__to / 1000 UNION ALL SELECT max(g.ts_end), strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30), 7 FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' GROUP BY s.session_id) ORDER BY time",
-     "rawQueryText": "WITH top AS (SELECT session_id FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent = 'Main session' AND category NOT IN ('Waiting for you', 'Mac asleep or unattributed') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 12) SELECT time, k, v FROM ( SELECT g.ts AS time, strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30) AS k, CASE g.category WHEN 'Model generating' THEN 0 WHEN 'Writing code' THEN 1 WHEN 'Running commands' THEN 2 WHEN 'Reading and other tools' THEN 3 WHEN 'Waiting on subagents and background work' THEN 4 WHEN 'Waiting for you' THEN 5 WHEN 'Mac asleep or unattributed' THEN 6 END AS v FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' AND g.ts >= $__from / 1000 AND g.ts < $__to / 1000 UNION ALL SELECT max(g.ts_end), strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30), 7 FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' GROUP BY s.session_id) ORDER BY time",
+     "queryText": "WITH top AS (SELECT session_id FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent = 'Main session' AND category NOT IN ('Waiting for you', 'Mac asleep or unattributed') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 12) SELECT time, k, v FROM ( SELECT g.ts AS time, strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30) AS k, CASE g.category WHEN 'Model generating' THEN 0 WHEN 'Writing code' THEN 1 WHEN 'Running commands' THEN 2 WHEN 'Reading and other tools' THEN 3 WHEN 'Waiting on subagents and background work' THEN 4 WHEN 'Waiting for you' THEN 5 WHEN 'Mac asleep or unattributed' THEN 6 END AS v FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' AND g.ts >= $__from / 1000 AND g.ts < $__to / 1000 UNION ALL SELECT max(g.ts_end), strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30), 7 FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' GROUP BY s.session_id) ORDER BY time",
+     "rawQueryText": "WITH top AS (SELECT session_id FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent = 'Main session' AND category NOT IN ('Waiting for you', 'Mac asleep or unattributed') GROUP BY 1 ORDER BY sum(secs) DESC LIMIT 12) SELECT time, k, v FROM ( SELECT g.ts AS time, strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30) AS k, CASE g.category WHEN 'Model generating' THEN 0 WHEN 'Writing code' THEN 1 WHEN 'Running commands' THEN 2 WHEN 'Reading and other tools' THEN 3 WHEN 'Waiting on subagents and background work' THEN 4 WHEN 'Waiting for you' THEN 5 WHEN 'Mac asleep or unattributed' THEN 6 END AS v FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' AND g.ts >= $__from / 1000 AND g.ts < $__to / 1000 UNION ALL SELECT max(g.ts_end), strftime('%m-%d %H:%M ', s.started, 'unixepoch', 'localtime') || substr(s.title, 1, 30), 7 FROM segments g JOIN top USING (session_id) JOIN sessions s USING (session_id) WHERE g.agent = 'Main session' GROUP BY s.session_id) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -553,7 +570,7 @@
    "description": "What each main session was doing over time, for the 12 sessions with the most active time in the range."
   },
   {
-   "id": 74,
+   "id": 75,
    "type": "barchart",
    "title": "Turns by length",
    "datasource": {
@@ -567,8 +584,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT substr(CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
-     "rawQueryText": "SELECT substr(CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) GROUP BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "queryText": "SELECT substr(CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) GROUP BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "rawQueryText": "SELECT substr(CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) GROUP BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN secs / 60.0 < 1 THEN '1. under 1 min' WHEN secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -630,7 +647,7 @@
    "description": "How long main sessions ran on their own after each of your messages, not counting time the Mac was asleep."
   },
   {
-   "id": 75,
+   "id": 76,
    "type": "barchart",
    "title": "Turns by how long they waited for your reply",
    "datasource": {
@@ -644,8 +661,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT substr(CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND response_secs IS NOT NULL GROUP BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
-     "rawQueryText": "SELECT substr(CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND response_secs IS NOT NULL GROUP BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "queryText": "SELECT substr(CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND response_secs IS NOT NULL GROUP BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
+     "rawQueryText": "SELECT substr(CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END, 4) AS k, count(*) AS v FROM turns WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND response_secs IS NOT NULL GROUP BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END ORDER BY CASE WHEN response_secs / 60.0 < 1 THEN '1. under 1 min' WHEN response_secs / 60.0 < 5 THEN '2. 1 to 5 min' WHEN response_secs / 60.0 < 15 THEN '3. 5 to 15 min' WHEN response_secs / 60.0 < 60 THEN '4. 15 to 60 min' WHEN response_secs / 60.0 < 240 THEN '5. 60 to 240 min' ELSE '6. over 240 min' END",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -706,7 +723,7 @@
    }
   },
   {
-   "id": 76,
+   "id": 77,
    "type": "barchart",
    "title": "Time agents spent waiting for you, by hour of day",
    "datasource": {
@@ -720,8 +737,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you' GROUP BY 1 ORDER BY 1",
-     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category = 'Waiting for you' GROUP BY 1 ORDER BY 1",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Waiting for you' GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category = 'Waiting for you' GROUP BY 1 ORDER BY 1",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -782,7 +799,7 @@
    }
   },
   {
-   "id": 77,
+   "id": 78,
    "type": "barchart",
    "title": "Working time by hour of day",
    "datasource": {
@@ -796,8 +813,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1 ORDER BY 1",
-     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1 ORDER BY 1",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(secs) / 3600.0 AS v FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1 ORDER BY 1",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -858,7 +875,7 @@
    }
   },
   {
-   "id": 78,
+   "id": 79,
    "type": "table",
    "title": "Working hours by hour and weekday",
    "datasource": {
@@ -872,8 +889,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sun FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
-     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sun FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sun FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN CASE WHEN category IN ('Model generating','Writing code','Running commands','Reading and other tools') THEN secs / 3600.0 END END) AS Sun FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -1042,7 +1059,7 @@
    ]
   },
   {
-   "id": 79,
+   "id": 80,
    "type": "table",
    "title": "Spend by hour and weekday",
    "datasource": {
@@ -1056,8 +1073,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN usd END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN usd END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN usd END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN usd END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN usd END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN usd END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN usd END) AS Sun FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
-     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN usd END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN usd END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN usd END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN usd END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN usd END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN usd END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN usd END) AS Sun FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN usd END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN usd END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN usd END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN usd END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN usd END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN usd END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN usd END) AS Sun FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS hour, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '1' THEN usd END) AS Mon, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '2' THEN usd END) AS Tue, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '3' THEN usd END) AS Wed, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '4' THEN usd END) AS Thu, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '5' THEN usd END) AS Fri, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '6' THEN usd END) AS Sat, sum(CASE WHEN strftime('%w', ts, 'unixepoch', 'localtime') = '0' THEN usd END) AS Sun FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1",
      "queryType": "table",
      "timeColumns": [
       "time",

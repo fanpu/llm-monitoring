@@ -27,6 +27,23 @@
  "templating": {
   "list": [
    {
+    "name": "client",
+    "label": "Client",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT client FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -36,7 +53,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -72,7 +89,7 @@
  },
  "panels": [
   {
-   "id": 125,
+   "id": 126,
    "type": "stat",
    "title": "This month so far",
    "datasource": {
@@ -86,8 +103,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}')",
-     "rawQueryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}')",
+     "queryText": "SELECT (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}')",
+     "rawQueryText": "SELECT (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -121,10 +138,10 @@
     },
     "textMode": "value"
    },
-   "description": "Estimate: each API response's recorded token counts multiplied by Anthropic API list prices. On a subscription plan this is not what you were charged."
+   "description": "Estimated spend at standard API list prices. Responses with no estimate still count in sessions and token totals. Subscription charges are separate."
   },
   {
-   "id": 126,
+   "id": 127,
    "type": "stat",
    "title": "Per day this month",
    "datasource": {
@@ -138,8 +155,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
-     "rawQueryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "queryText": "SELECT (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "rawQueryText": "SELECT (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -175,7 +192,7 @@
    }
   },
   {
-   "id": 127,
+   "id": 128,
    "type": "stat",
    "title": "Month total at this daily rate",
    "datasource": {
@@ -189,8 +206,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0) * ((CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
-     "rawQueryText": "SELECT (SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0) * ((CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "queryText": "SELECT (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0) * ((CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
+     "rawQueryText": "SELECT (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') / ((CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0) * ((CAST(strftime('%s', 'now', 'localtime', 'start of month', '+1 month', 'utc') AS INTEGER) - CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER)) / 86400.0)",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -227,7 +244,7 @@
    "description": "This month's spend per day so far, multiplied by the number of days in the month. Arithmetic, not a forecast."
   },
   {
-   "id": 128,
+   "id": 129,
    "type": "stat",
    "title": "Last month",
    "datasource": {
@@ -241,8 +258,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER) AND ts < CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER) AND ts < CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER) AND ts < CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', '-1 month', 'utc') AS INTEGER) AND ts < CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -278,7 +295,7 @@
    }
   },
   {
-   "id": 129,
+   "id": 130,
    "type": "stat",
    "title": "Last 7 days",
    "datasource": {
@@ -292,8 +309,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -329,7 +346,7 @@
    }
   },
   {
-   "id": 130,
+   "id": 131,
    "type": "stat",
    "title": "The 7 days before that",
    "datasource": {
@@ -343,8 +360,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 14 * 86400 AND ts < CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT coalesce(sum(usd), 0) FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 14 * 86400 AND ts < CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}'",
+     "queryText": "SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 14 * 86400 AND ts < CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT CASE WHEN count(*) = 0 THEN 0 ELSE sum(usd) END FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 14 * 86400 AND ts < CAST(strftime('%s', 'now') AS INTEGER) - 7 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -380,7 +397,7 @@
    }
   },
   {
-   "id": 131,
+   "id": 132,
    "type": "timeseries",
    "title": "Spend this month, running total",
    "datasource": {
@@ -394,8 +411,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) ORDER BY 1",
-     "rawQueryText": "SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1) ORDER BY 1",
+     "queryText": "WITH series AS (SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1) ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT time, 'This month' AS k, sum(v) OVER (ORDER BY time) AS v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1) ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -441,7 +458,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 132,
+   "id": 133,
    "type": "timeseries",
    "title": "Spend by day this month",
    "datasource": {
@@ -455,8 +472,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now', 'localtime', 'start of month', 'utc') AS INTEGER) AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -508,7 +525,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 133,
+   "id": 134,
    "type": "timeseries",
    "title": "Spend by week, last 12 weeks",
    "datasource": {
@@ -522,8 +539,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 84 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 84 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 84 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'weekday 0', '-6 days'), 'utc') AS INTEGER) AS time, model AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 84 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -575,7 +592,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 134,
+   "id": 135,
    "type": "timeseries",
    "title": "Spend by month, by project",
    "datasource": {
@@ -589,8 +606,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 366 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
-     "rawQueryText": "SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 366 * 86400 AND project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 366 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime', 'start of month'), 'utc') AS INTEGER) AS time, project AS k, sum(usd) AS v FROM responses WHERE ts >= CAST(strftime('%s', 'now') AS INTEGER) - 366 * 86400 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -642,7 +659,7 @@
    "hideTimeOverride": true
   },
   {
-   "id": 135,
+   "id": 136,
    "type": "table",
    "title": "By month",
    "datasource": {
@@ -656,8 +673,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions, sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share FROM responses WHERE project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1 DESC",
-     "rawQueryText": "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions, sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share FROM responses WHERE project IN (${project:sqlstring}) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1 DESC",
+     "queryText": "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions, sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, count(usd) * 1.0 / count(*) AS price_coverage, sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share FROM responses WHERE project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1 DESC",
+     "rawQueryText": "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, sum(usd) AS spend, count(DISTINCT session_id) AS sessions, sum(usd) / count(DISTINCT session_id) AS spend_per_session, sum(output_tokens) AS output_tokens, count(usd) * 1.0 / count(*) AS price_coverage, sum(CASE WHEN agent != 'Main session' THEN usd END) / sum(usd) AS subagent_share FROM responses WHERE project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 ORDER BY 1 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -716,6 +733,18 @@
      {
       "matcher": {
        "id": "byName",
+       "options": "Price coverage"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
        "options": "Subagent share"
       },
       "properties": [
@@ -743,6 +772,7 @@
        "sessions": "Sessions",
        "spend_per_session": "Spend per session",
        "output_tokens": "Output tokens",
+       "price_coverage": "Price coverage",
        "subagent_share": "Subagent share"
       }
      }
