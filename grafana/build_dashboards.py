@@ -22,7 +22,7 @@ WORK = "('Model generating','Writing code','Running commands','Reading and other
 
 # Filters shared by every query. $__from and $__to are the dashboard time range in milliseconds.
 T = "ts >= $__from / 1000 AND ts < $__to / 1000"
-CLIENT_VAR = "client IN (${client:sqlstring})"
+CLIENT_VAR = "client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})"
 CLIENT_FILTER = f"session_id IN (SELECT session_id FROM sessions WHERE {CLIENT_VAR})"
 PROJECT_FILTER = "project IN (${project:sqlstring})"
 FT = f"{T} AND {PROJECT_FILTER} AND {CLIENT_FILTER}"
@@ -117,7 +117,7 @@ TECH = ("session_id", "from_ms", "to_ms")     # kept for links, hidden from view
 
 def columns(sql):
     """Column names of a query against the collector's schema."""
-    for k, v in {"$__from": "0", "$__to": "0", "${client:sqlstring}": "''", "${project:sqlstring}": "''",
+    for k, v in {"$__from": "0", "$__to": "0", "${client:sqlstring}": "''", "${machine:sqlstring}": "''", "${project:sqlstring}": "''",
                  "${agents}": "%", "${category:sqlstring}": "''", "${session}": ""}.items():
         sql = sql.replace(k, v)
     return [d[0] for d in schema_db.execute(f"SELECT * FROM ({sql}) LIMIT 0").description]
@@ -196,6 +196,8 @@ def table(title, sql, x, y, w=24, h=10, units=None, links=None, desc=None, width
 def variables(category=False, session=False):
     v = [{"name": "client", "label": "Client", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
           "query": "SELECT DISTINCT client FROM sessions ORDER BY 1", "refresh": 1, "current": {"text": "All", "value": "$__all"}},
+         {"name": "machine", "label": "Machine", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
+          "query": "SELECT DISTINCT machine FROM sessions ORDER BY 1", "refresh": 1, "current": {"text": "All", "value": "$__all"}},
          {"name": "project", "label": "Project", "type": "query", "datasource": DS, "multi": True, "includeAll": True,
           "query": f"SELECT DISTINCT project FROM sessions WHERE {CLIENT_VAR} ORDER BY 1",
           "refresh": 2, "current": {"text": "All", "value": "$__all"}},

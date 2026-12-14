@@ -4,7 +4,7 @@
 Reads local Claude Code, Codex and Antigravity CLI transcripts, estimates API costs, prints a summary,
 and writes a SQLite database for Grafana. Stdlib only.
 """
-import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, shlex, sqlite3, subprocess, sys, tempfile, time
+import argparse, bisect, datetime as dt, glob, hashlib, json, os, re, shlex, socket, sqlite3, subprocess, sys, tempfile, time
 from collections import defaultdict
 
 HOME = os.path.expanduser("~")
@@ -15,6 +15,10 @@ ANTIGRAVITY_HOME = os.path.expanduser(os.environ.get("ANTIGRAVITY_DIR") or os.pa
 CLAUDE, CODEX, ANTIGRAVITY = "Claude Code", "Codex", "Antigravity CLI"
 CACHE = os.path.join(HOME, ".cache", "llm-monitoring")
 DB = os.path.join(CACHE, "llm_monitoring.db")
+MACHINE = os.environ.get("LLM_MONITORING_MACHINE") or socket.gethostname().split(".")[0]
+# Optional JSON list of transcripts copied from other machines, each
+# {"machine", "home", "claude_projects", "codex_home", "antigravity_dir"}; "home" is that machine's home directory.
+REMOTES = os.environ.get("LLM_MONITORING_REMOTES")   # default: remotes.json in CACHE
 CACHE_VERSION = 11
 
 # Top-level categories, in display order.
@@ -626,15 +630,15 @@ def classify(events, sub_spans=None):
     return segs, calls, timing
 
 
-def project_name(cwd):
+def project_name(cwd, home=HOME):
     """Short project label for a session's working directory. Sessions started inside a Claude scratchpad
     or a system temp directory are grouped, so throwaway directories do not each become a project."""
-    m = re.match(r"/private/tmp/claude-\d+/-Users-[^-/]+-([^/]+)/", cwd)
+    m = re.match(r"(?:/private)?/tmp/claude-\d+/-(?:Users|home)-[^-/]+-([^/]+)/", cwd)
     if m:
         return "scratchpad of " + m.group(1)
     if cwd.startswith(("/private/var/folders/", "/var/folders/", "/tmp/", "/private/tmp/")):
         return "temp directories"
-    return cwd.replace(HOME, "~", 1)
+    return cwd.replace(home, "~", 1)
 
 
 def day_split(a, b):
@@ -651,20 +655,34 @@ def day_split(a, b):
 
 # ---------------------------------------------------------------- build
 
-def transcript_paths():
-    for path in sorted(glob.glob(os.path.join(PROJECTS, "*", "*.jsonl"))):
+def roots():
+    """(machine, home, Claude projects, Codex home, Antigravity dir) for this machine and any configured remotes."""
+    out = [(MACHINE, HOME, PROJECTS, CODEX_HOME, ANTIGRAVITY_HOME)]
+    try:
+        with open(REMOTES or os.path.join(CACHE, "remotes.json")) as fh:
+            remotes = json.load(fh)
+    except FileNotFoundError:
+        remotes = []
+    for r in remotes:
+        out.append((r["machine"], r["home"], *(os.path.expanduser(r.get(k) or os.devnull)
+                                                for k in ("claude_projects", "codex_home", "antigravity_dir"))))
+    return out
+
+
+def transcript_paths(projects, codex_home, antigravity_home):
+    for path in sorted(glob.glob(os.path.join(projects, "*", "*.jsonl"))):
         yield CLAUDE, path, parse_file
     for folder in ("sessions", "archived_sessions"):
-        for path in sorted(glob.glob(os.path.join(CODEX_HOME, folder, "**", "rollout-*.jsonl"), recursive=True)):
+        for path in sorted(glob.glob(os.path.join(codex_home, folder, "**", "rollout-*.jsonl"), recursive=True)):
             yield CODEX, path, parse_codex
-    for path in sorted(glob.glob(os.path.join(ANTIGRAVITY_HOME, "brain", "*", ".system_generated", "logs", "transcript_full.jsonl"))):
+    for path in sorted(glob.glob(os.path.join(antigravity_home, "brain", "*", ".system_generated", "logs", "transcript_full.jsonl"))):
         yield ANTIGRAVITY, path, parse_antigravity
 
 
-def antigravity_projects():
+def antigravity_projects(antigravity_home):
     # The client records its most recently used conversation per workspace.
     try:
-        with open(os.path.join(ANTIGRAVITY_HOME, "cache", "last_conversations.json")) as fh:
+        with open(os.path.join(antigravity_home, "cache", "last_conversations.json")) as fh:
             entries = json.load(fh)
     except (OSError, ValueError):
         return {}
@@ -675,14 +693,16 @@ def build(verbose=True):
     os.makedirs(CACHE, exist_ok=True)
     sleeps, sleep_since = sleep_intervals()
     sleep_starts = [s[0] for s in sleeps]
-    mains = list(transcript_paths())
-    ag_projects = antigravity_projects()
+    mains = []
+    for machine, home, projects, codex_home, antigravity_home in roots():
+        ag_projects = antigravity_projects(antigravity_home)
+        mains += [(machine, home, ag_projects, *t) for t in transcript_paths(projects, codex_home, antigravity_home)]
     seen_sessions = set()
     sessions, rows, toolrows, tokrows, slow = [], [], [], [], []
     db = {"segments": [], "responses": [], "response_tools": [], "tool_calls": [], "events": [], "runs": {}}
     parsed = 0
     t_start = time.time()
-    for n, (client, mp, parser) in enumerate(mains):
+    for n, (machine, home, ag_projects, client, mp, parser) in enumerate(mains):
         try:
             main, hit = load(mp, parser)
         except FileNotFoundError:
@@ -696,13 +716,18 @@ def build(verbose=True):
         else:
             ag_id = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(mp))))
             sid = "antigravity-" + ag_id
+        # Ids from other machines get a prefix, so a copied or reused id cannot merge two sessions.
+        prefix = "" if machine == MACHINE else machine + ":"
+        sid = prefix + sid
+        # This Mac's sleep log says nothing about another machine.
+        m_sleeps, m_starts = (sleeps, sleep_starts) if machine == MACHINE else ([], [])
         if not main["events"] or sid in seen_sessions:
             continue
         seen_sessions.add(sid)
 
         subs = []
         if client == CLAUDE:
-            for sp in sorted(glob.glob(os.path.join(os.path.dirname(mp), sid, "**", "*.jsonl"), recursive=True)):
+            for sp in sorted(glob.glob(os.path.join(os.path.dirname(mp), sid[len(prefix):], "**", "*.jsonl"), recursive=True)):
                 try:
                     sd, hit = load(sp)
                 except FileNotFoundError:
@@ -715,7 +740,7 @@ def build(verbose=True):
                     except (OSError, ValueError):
                         sub_meta = {}
                     sd["agent"] = "Subagent: " + (sub_meta.get("agentType") or "unknown")
-                    sd["run"] = os.path.basename(sp)[:-6]
+                    sd["run"] = prefix + os.path.basename(sp)[:-6]
                     db["runs"][sd["run"]] = " ".join(str(sub_meta.get("description") or "").split())[:200]
                     subs.append(sd)
         if verbose and not hit and n % 20 == 0:
@@ -732,7 +757,7 @@ def build(verbose=True):
             cwd = cwd or os.path.basename(os.path.dirname(mp))
         elif client == ANTIGRAVITY:
             cwd = ag_projects.get(ag_id)
-        project = project_name(cwd) if cwd else "(unknown project)"
+        project = project_name(cwd, home) if cwd else "(unknown project)"
         si = len(sessions)
         acc = defaultdict(float)       # (day, track, cat, detail) -> seconds
         tacc = defaultdict(lambda: [0, 0.0, 0.0, 0])  # (day, track, tool) -> [calls, secs, max, prompted]
@@ -749,7 +774,7 @@ def build(verbose=True):
             for a, b, cat, dtl in segs:
                 if track == 1 and cat == "user" and dtl.startswith("Idle"):
                     cat, dtl = "agents", "Idle until the lead's next message"
-                free, cov = subtract(a, b, sleeps, sleep_starts)
+                free, cov = subtract(a, b, m_sleeps, m_starts)
                 for pieces, c2, d2 in ((free, cat, dtl), (cov, "off", "Mac asleep")):
                     for x, y in pieces:
                         for p, q in hour_split(x, y):
@@ -796,7 +821,7 @@ def build(verbose=True):
         started, ended = ev[0][1], ev[-1][1]
         if client == CLAUDE:
             started, ended = int(started), int(ended)
-        sessions.append({"id": sid, "client": client, "project": project, "title": meta["title"] or "(no prompt text)",
+        sessions.append({"id": sid, "client": client, "machine": machine, "project": project, "title": meta["title"] or "(no prompt text)",
                          "start": started, "end": ended, "humans": meta["humans"],
                          "subagents": len(subs) if client == CLAUDE else None})
         for (day, track, cat, dtl), s in acc.items():
@@ -826,7 +851,7 @@ def hour_split(a, b):
 
 SCHEMA = """
 CREATE TABLE sessions (session_id TEXT PRIMARY KEY, project TEXT, title TEXT, started REAL, ended REAL,
-    your_messages INTEGER, subagents INTEGER, client TEXT NOT NULL);
+    your_messages INTEGER, subagents INTEGER, client TEXT NOT NULL, machine TEXT NOT NULL);
 -- Every second of every session, as classified intervals cut at hour boundaries.
 -- run_id is the session id for the main session and the subagent's own id for a subagent.
 CREATE TABLE segments (ts REAL, ts_end REAL, secs REAL, session_id TEXT, project TEXT, agent TEXT, category TEXT, detail TEXT, run_id TEXT);
@@ -1033,8 +1058,9 @@ def write_db(db, sessions):
         con = sqlite3.connect(tmp)
         try:
             con.executescript(SCHEMA)
-            con.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?)",
-                            [(s["id"], s["project"], s["title"], s["start"], s["end"], s["humans"], s["subagents"], s["client"])
+            con.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?)",
+                            [(s["id"], s["project"], s["title"], s["start"], s["end"], s["humans"], s["subagents"], s["client"],
+                              s.get("machine", MACHINE))
                              for s in sessions])
             for table, rows in derive(db, {s["id"]: s["client"] for s in sessions}).items():
                 if rows:

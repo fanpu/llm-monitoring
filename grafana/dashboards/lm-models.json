@@ -44,6 +44,23 @@
     }
    },
    {
+    "name": "machine",
+    "label": "Machine",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT machine FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -53,7 +70,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -103,8 +120,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(output_tokens) / sum(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
-     "rawQueryText": "SELECT sum(output_tokens) / sum(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
+     "queryText": "SELECT sum(output_tokens) / sum(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
+     "rawQueryText": "SELECT sum(output_tokens) / sum(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -155,8 +172,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT avg(start_wait_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
-     "rawQueryText": "SELECT avg(start_wait_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
+     "queryText": "SELECT avg(start_wait_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
+     "rawQueryText": "SELECT avg(start_wait_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -208,8 +225,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT avg(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
-     "rawQueryText": "SELECT avg(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
+     "queryText": "SELECT avg(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
+     "rawQueryText": "SELECT avg(generating_secs) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -260,8 +277,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(output_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(output_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(output_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(output_tokens) * 1.0 / count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -311,8 +328,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -364,8 +381,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT count(*) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -415,8 +432,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
-     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -475,8 +492,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
-     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, model AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -535,8 +552,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
-     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, sum(output_tokens) / sum(generating_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -611,8 +628,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
-     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
+     "queryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
+     "rawQueryText": "SELECT strftime('%H:00', ts, 'unixepoch', 'localtime') AS k, avg(start_wait_secs) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND generating_secs > 0 GROUP BY 1 ORDER BY 1",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -687,8 +704,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, sum(CASE WHEN generating_secs > 0 THEN output_tokens END) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output, avg(generating_secs) AS generating, sum(output_tokens) * 1.0 / count(*) AS output_per_response, sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) AS thinking_share, avg(usd) AS spend_per_priced_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY spend DESC",
-     "rawQueryText": "SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, sum(CASE WHEN generating_secs > 0 THEN output_tokens END) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output, avg(generating_secs) AS generating, sum(output_tokens) * 1.0 / count(*) AS output_per_response, sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) AS thinking_share, avg(usd) AS spend_per_priced_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY spend DESC",
+     "queryText": "SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, sum(CASE WHEN generating_secs > 0 THEN output_tokens END) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output, avg(generating_secs) AS generating, sum(output_tokens) * 1.0 / count(*) AS output_per_response, sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) AS thinking_share, avg(usd) AS spend_per_priced_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY spend DESC",
+     "rawQueryText": "SELECT model, coalesce(effort, 'not recorded') AS effort, count(*) AS responses, sum(usd) AS spend, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, sum(CASE WHEN generating_secs > 0 THEN output_tokens END) / sum(generating_secs) AS tokens_per_second, avg(start_wait_secs) AS wait_before_output, avg(generating_secs) AS generating, sum(output_tokens) * 1.0 / count(*) AS output_per_response, sum(thinking_tokens) * 1.0 / sum(CASE WHEN thinking_tokens IS NOT NULL THEN output_tokens END) AS thinking_share, avg(usd) AS spend_per_priced_response FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY spend DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -860,8 +877,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, coalesce(effort, 'not recorded') AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
-     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, coalesce(effort, 'not recorded') AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "queryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, coalesce(effort, 'not recorded') AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, coalesce(effort, 'not recorded') AS k, sum(usd) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -925,8 +942,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH series AS (SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Thinking' AS k, sum(thinking_tokens) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Visible', sum(output_tokens - thinking_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'No breakdown', sum(output_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND thinking_tokens IS NULL GROUP BY 1) WHERE v IS NOT NULL ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
-     "rawQueryText": "WITH series AS (SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Thinking' AS k, sum(thinking_tokens) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Visible', sum(output_tokens - thinking_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'No breakdown', sum(output_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND thinking_tokens IS NULL GROUP BY 1) WHERE v IS NOT NULL ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "queryText": "WITH series AS (SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Thinking' AS k, sum(thinking_tokens) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Visible', sum(output_tokens - thinking_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'No breakdown', sum(output_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND thinking_tokens IS NULL GROUP BY 1) WHERE v IS NOT NULL ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT time, k, v FROM (SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, 'Thinking' AS k, sum(thinking_tokens) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'Visible', sum(output_tokens - thinking_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1 UNION ALL SELECT CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), 'No breakdown', sum(output_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND thinking_tokens IS NULL GROUP BY 1) WHERE v IS NOT NULL ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",

@@ -44,6 +44,23 @@
     }
    },
    {
+    "name": "machine",
+    "label": "Machine",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT machine FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -53,7 +70,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -94,7 +111,7 @@
      "uid": "llm-monitoring"
     },
     "refresh": 2,
-    "query": "SELECT client || ' / ' || substr(title, 1, 60) || '  (' || strftime('%m-%d %H:%M', started, 'unixepoch', 'localtime') || ')' AS __text, session_id AS __value FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY started DESC"
+    "query": "SELECT client || ' / ' || substr(title, 1, 60) || '  (' || strftime('%m-%d %H:%M', started, 'unixepoch', 'localtime') || ')' AS __text, session_id AS __value FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) ORDER BY started DESC"
    }
   ]
  },

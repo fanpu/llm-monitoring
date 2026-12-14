@@ -44,6 +44,23 @@
     }
    },
    {
+    "name": "machine",
+    "label": "Machine",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT machine FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -53,7 +70,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -103,8 +120,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, count(*) AS n, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage, w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id) WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND client IN (${client:sqlstring}) AND project IN (${project:sqlstring}) AND ('${agents}' IN ('%', 'Main session') OR r.session_id IS NOT NULL) ORDER BY r.usd DESC, s.started DESC LIMIT 500",
-     "rawQueryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, count(*) AS n, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage, w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id) WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND client IN (${client:sqlstring}) AND project IN (${project:sqlstring}) AND ('${agents}' IN ('%', 'Main session') OR r.session_id IS NOT NULL) ORDER BY r.usd DESC, s.started DESC LIMIT 500",
+     "queryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, count(*) AS n, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage, w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id) WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) AND project IN (${project:sqlstring}) AND ('${agents}' IN ('%', 'Main session') OR r.session_id IS NOT NULL) ORDER BY r.usd DESC, s.started DESC LIMIT 500",
+     "rawQueryText": "WITH r AS (SELECT session_id, sum(usd) AS usd, sum(((input_tokens + cache_read_tokens + cache_write_tokens) + output_tokens)) AS tokens, count(*) AS n, count(usd) * 1.0 / count(*) AS price_coverage FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' GROUP BY 1), w AS (SELECT session_id, sum(secs) AS secs FROM segments WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND category IN ('Model generating','Writing code','Running commands','Reading and other tools') GROUP BY 1) SELECT s.started, s.title AS session, s.client, s.project, r.usd AS spend, r.price_coverage, w.secs / 3600.0 AS working_time, r.tokens, coalesce(r.n, 0) AS responses, s.subagents, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM sessions s LEFT JOIN r USING (session_id) LEFT JOIN w USING (session_id) WHERE s.started < $__to / 1000 AND s.ended >= $__from / 1000 AND client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) AND project IN (${project:sqlstring}) AND ('${agents}' IN ('%', 'Main session') OR r.session_id IS NOT NULL) ORDER BY r.usd DESC, s.started DESC LIMIT 500",
      "queryType": "table",
      "timeColumns": [
       "time",

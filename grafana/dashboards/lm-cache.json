@@ -44,6 +44,23 @@
     }
    },
    {
+    "name": "machine",
+    "label": "Machine",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "llm-monitoring"
+    },
+    "multi": true,
+    "includeAll": true,
+    "query": "SELECT DISTINCT machine FROM sessions ORDER BY 1",
+    "refresh": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "project",
     "label": "Project",
     "type": "query",
@@ -53,7 +70,7 @@
     },
     "multi": true,
     "includeAll": true,
-    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) ORDER BY 1",
+    "query": "SELECT DISTINCT project FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring}) ORDER BY 1",
     "refresh": 2,
     "current": {
      "text": "All",
@@ -103,8 +120,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
-     "rawQueryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
+     "queryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
+     "rawQueryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -155,8 +172,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -207,8 +224,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(cache_event = 'miss') FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(cache_event = 'miss') FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(cache_event = 'miss') FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(cache_event = 'miss') FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -259,8 +276,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd_cache_read) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(usd_cache_read) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(usd_cache_read) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(usd_cache_read) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -310,8 +327,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'start' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
-     "rawQueryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'start' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
+     "queryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'start' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
+     "rawQueryText": "SELECT sum(usd_cache_write_5m + usd_cache_write_1h) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'start' AND session_id IN (SELECT session_id FROM sessions WHERE client = 'Claude Code')",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -362,8 +379,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT sum(cache_read_tokens) * 1.0 / sum(input_tokens + cache_read_tokens + cache_write_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
-     "rawQueryText": "SELECT sum(cache_read_tokens) * 1.0 / sum(input_tokens + cache_read_tokens + cache_write_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}'",
+     "queryText": "SELECT sum(cache_read_tokens) * 1.0 / sum(input_tokens + cache_read_tokens + cache_write_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
+     "rawQueryText": "SELECT sum(cache_read_tokens) * 1.0 / sum(input_tokens + cache_read_tokens + cache_write_tokens) FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}'",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -414,8 +431,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT client, sum(cache_read_tokens) * 1.0 / sum((input_tokens + cache_read_tokens + cache_write_tokens)) AS cached_input, sum(cache_event = 'miss') AS misses, count(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) AS priced_misses, CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END AS extra_cost, (CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END) / sum(usd) AS share_of_spend, sum(CASE WHEN cache_event = 'compaction' THEN cache_read_tokens END) * 1.0 / sum(CASE WHEN cache_event = 'compaction' THEN (input_tokens + cache_read_tokens + cache_write_tokens) END) AS cached_after_compaction FROM (SELECT * FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') JOIN sessions USING (session_id) GROUP BY client ORDER BY extra_cost DESC",
-     "rawQueryText": "SELECT client, sum(cache_read_tokens) * 1.0 / sum((input_tokens + cache_read_tokens + cache_write_tokens)) AS cached_input, sum(cache_event = 'miss') AS misses, count(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) AS priced_misses, CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END AS extra_cost, (CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END) / sum(usd) AS share_of_spend, sum(CASE WHEN cache_event = 'compaction' THEN cache_read_tokens END) * 1.0 / sum(CASE WHEN cache_event = 'compaction' THEN (input_tokens + cache_read_tokens + cache_write_tokens) END) AS cached_after_compaction FROM (SELECT * FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}') JOIN sessions USING (session_id) GROUP BY client ORDER BY extra_cost DESC",
+     "queryText": "SELECT client, sum(cache_read_tokens) * 1.0 / sum((input_tokens + cache_read_tokens + cache_write_tokens)) AS cached_input, sum(cache_event = 'miss') AS misses, count(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) AS priced_misses, CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END AS extra_cost, (CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END) / sum(usd) AS share_of_spend, sum(CASE WHEN cache_event = 'compaction' THEN cache_read_tokens END) * 1.0 / sum(CASE WHEN cache_event = 'compaction' THEN (input_tokens + cache_read_tokens + cache_write_tokens) END) AS cached_after_compaction FROM (SELECT * FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}') JOIN sessions USING (session_id) GROUP BY client ORDER BY extra_cost DESC",
+     "rawQueryText": "SELECT client, sum(cache_read_tokens) * 1.0 / sum((input_tokens + cache_read_tokens + cache_write_tokens)) AS cached_input, sum(cache_event = 'miss') AS misses, count(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) AS priced_misses, CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END AS extra_cost, (CASE WHEN sum(cache_event = 'miss') = 0 THEN 0.0 ELSE sum(CASE WHEN cache_event = 'miss' THEN usd_cache_miss END) END) / sum(usd) AS share_of_spend, sum(CASE WHEN cache_event = 'compaction' THEN cache_read_tokens END) * 1.0 / sum(CASE WHEN cache_event = 'compaction' THEN (input_tokens + cache_read_tokens + cache_write_tokens) END) AS cached_after_compaction FROM (SELECT * FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}') JOIN sessions USING (session_id) GROUP BY client ORDER BY extra_cost DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -560,8 +577,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "WITH series AS (SELECT max(CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), $__from / 1000) AS time, CASE WHEN gap_secs < 300 THEN 'Under 5 min' WHEN gap_secs < 3600 THEN '5 to 60 min' ELSE 'Over 1 hour' END AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
-     "rawQueryText": "WITH series AS (SELECT max(CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), $__from / 1000) AS time, CASE WHEN gap_secs < 300 THEN 'Under 5 min' WHEN gap_secs < 3600 THEN '5 to 60 min' ELSE 'Over 1 hour' END AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "queryText": "WITH series AS (SELECT max(CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), $__from / 1000) AS time, CASE WHEN gap_secs < 300 THEN 'Under 5 min' WHEN gap_secs < 3600 THEN '5 to 60 min' ELSE 'Over 1 hour' END AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
+     "rawQueryText": "WITH series AS (SELECT max(CAST(strftime('%s', date(ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER), $__from / 1000) AS time, CASE WHEN gap_secs < 300 THEN 'Under 5 min' WHEN gap_secs < 3600 THEN '5 to 60 min' ELSE 'Over 1 hour' END AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1, 2 ORDER BY 1) SELECT time, k, v FROM series UNION ALL SELECT $__from / 1000, 'No recorded data', CAST(NULL AS REAL) WHERE NOT EXISTS (SELECT 1 FROM series) ORDER BY time",
      "queryType": "time series",
      "timeColumns": [
       "time",
@@ -626,8 +643,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT substr(CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END, 4) AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END ORDER BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END",
-     "rawQueryText": "SELECT substr(CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END, 4) AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END ORDER BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END",
+     "queryText": "SELECT substr(CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END, 4) AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END ORDER BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END",
+     "rawQueryText": "SELECT substr(CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END, 4) AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END ORDER BY CASE WHEN gap_secs < 60 THEN '1. under 1 min' WHEN gap_secs < 300 THEN '2. 1 to 5 min' WHEN gap_secs < 900 THEN '3. 5 to 15 min' WHEN gap_secs < 3600 THEN '4. 15 to 60 min' WHEN gap_secs < 21600 THEN '5. 1 to 6 hours' ELSE '6. over 6 hours' END",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -702,8 +719,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT agent AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1 ORDER BY 2 DESC",
-     "rawQueryText": "SELECT agent AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1 ORDER BY 2 DESC",
+     "queryText": "SELECT agent AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1 ORDER BY 2 DESC",
+     "rawQueryText": "SELECT agent AS k, sum(usd_cache_miss) AS v FROM responses WHERE ts >= $__from / 1000 AND ts < $__to / 1000 AND project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND agent LIKE '${agents}' AND cache_event = 'miss' GROUP BY 1 ORDER BY 2 DESC",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -777,8 +794,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT s.started, s.title AS session, s.client, s.project, count(*) AS misses, sum(r.usd_cache_miss) AS extra_cost, sum(r.rewritten_tokens) AS missed_tokens, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' GROUP BY s.session_id ORDER BY extra_cost DESC LIMIT 50",
-     "rawQueryText": "SELECT s.started, s.title AS session, s.client, s.project, count(*) AS misses, sum(r.usd_cache_miss) AS extra_cost, sum(r.rewritten_tokens) AS missed_tokens, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' GROUP BY s.session_id ORDER BY extra_cost DESC LIMIT 50",
+     "queryText": "SELECT s.started, s.title AS session, s.client, s.project, count(*) AS misses, sum(r.usd_cache_miss) AS extra_cost, sum(r.rewritten_tokens) AS missed_tokens, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' GROUP BY s.session_id ORDER BY extra_cost DESC LIMIT 50",
+     "rawQueryText": "SELECT s.started, s.title AS session, s.client, s.project, count(*) AS misses, sum(r.usd_cache_miss) AS extra_cost, sum(r.rewritten_tokens) AS missed_tokens, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' GROUP BY s.session_id ORDER BY extra_cost DESC LIMIT 50",
      "queryType": "table",
      "timeColumns": [
       "time",
@@ -942,8 +959,8 @@
       "uid": "llm-monitoring"
      },
      "refId": "A",
-     "queryText": "SELECT r.ts AS time, s.title AS session, s.client, r.agent, r.gap_secs AS since_previous_response, r.rewritten_tokens AS missed_tokens, r.usd_cache_miss AS extra_cost, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' ORDER BY r.usd_cache_miss DESC LIMIT 50",
-     "rawQueryText": "SELECT r.ts AS time, s.title AS session, s.client, r.agent, r.gap_secs AS since_previous_response, r.rewritten_tokens AS missed_tokens, r.usd_cache_miss AS extra_cost, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' ORDER BY r.usd_cache_miss DESC LIMIT 50",
+     "queryText": "SELECT r.ts AS time, s.title AS session, s.client, r.agent, r.gap_secs AS since_previous_response, r.rewritten_tokens AS missed_tokens, r.usd_cache_miss AS extra_cost, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' ORDER BY r.usd_cache_miss DESC LIMIT 50",
+     "rawQueryText": "SELECT r.ts AS time, s.title AS session, s.client, r.agent, r.gap_secs AS since_previous_response, r.rewritten_tokens AS missed_tokens, r.usd_cache_miss AS extra_cost, s.session_id, CAST(s.started * 1000 AS INTEGER) AS from_ms, CAST(s.ended * 1000 + 60000 AS INTEGER) AS to_ms FROM responses r JOIN sessions s USING (session_id) WHERE r.ts >= $__from / 1000 AND r.ts < $__to / 1000 AND r.project IN (${project:sqlstring}) AND session_id IN (SELECT session_id FROM sessions WHERE client IN (${client:sqlstring}) AND machine IN (${machine:sqlstring})) AND r.agent LIKE '${agents}' AND r.cache_event = 'miss' ORDER BY r.usd_cache_miss DESC LIMIT 50",
      "queryType": "table",
      "timeColumns": [
       "time",

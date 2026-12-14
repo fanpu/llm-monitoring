@@ -50,6 +50,7 @@ def check(con, dashboards, direct, verbose):
         session = con.execute(f"""SELECT session_id FROM sessions JOIN responses USING (session_id)
                                 WHERE client IN ({client_sql}) GROUP BY 1 ORDER BY count(*) DESC LIMIT 1""").fetchone()
         values = {"$__from": str(now - 7 * 86400000), "$__to": str(now), "${client:sqlstring}": client_sql,
+                  "${machine:sqlstring}": sql_list([m for (m,) in con.execute("SELECT DISTINCT machine FROM sessions")]),
                   "${project:sqlstring}": sql_list(projects), "${agents}": "%",
                   "${category:sqlstring}": sql_list(CATEGORIES), "${session}": session[0].replace("'", "''") if session else ""}
         for dashboard in dashboards:
